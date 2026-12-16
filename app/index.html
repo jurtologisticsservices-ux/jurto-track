@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Install the JURTO app</title>
+<meta name="description" content="Install JURTO on iPhone or Android. Book a bike, auto or truck for your goods in a few taps.">
+<link rel="canonical" href="https://jurto.in/app/">
+<meta property="og:title" content="Install the JURTO app">
+<meta property="og:description" content="Book a bike, auto or truck for your goods in a few taps. ₹50 off your first booking with WELCOME50.">
+<meta property="og:image" content="https://jurto.in/img/share.jpg">
+<meta name="theme-color" content="#FF6A00">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<script>
+// One link for every phone: iPhone/iPad -> App Store, Android -> Google Play.
+// Anything else (computers) stays on this page and sees both buttons.
+(function () {
+  var IOS = 'https://apps.apple.com/in/app/id6844907530';
+  var AND = 'https://play.google.com/store/apps/details?id=com.jurto.app';
+  var ua = navigator.userAgent || '';
+  var ipad = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+  if (/iPhone|iPad|iPod/.test(ua) || ipad) location.replace(IOS);
+  else if (/Android/i.test(ua)) location.replace(AND);
+})();
+</script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px 16px;
+ font:17px/1.45 -apple-system,BlinkMacSystemFont,"Inter","Helvetica Neue",Arial,sans-serif;color:#2A1300;
+ background:linear-gradient(160deg,#FF5A00 0%,#FF7A00 55%,#FFB300 100%)}
+.card{background:#fff;border-radius:28px;padding:36px 28px;max-width:420px;width:100%;text-align:center;box-shadow:0 20px 50px rgba(120,40,0,.25)}
+.card img{width:88px;height:88px;border-radius:20px;margin:0 auto 16px;display:block}
+h1{font-size:28px;margin:0 0 8px;letter-spacing:-.02em}
+p{margin:0 0 24px;color:#5A3A22}
+.stores{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.stores img{height:52px;width:auto;border-radius:0;margin:0}
+.offer{margin-top:22px;background:#FFF1D6;border:2px dashed #E35A00;border-radius:14px;padding:12px;font-size:15px}
+.offer b{color:#E35A00}
+.home{display:inline-block;margin-top:18px;color:#E35D00;font-size:15px}
+</style>
+</head>
+<body>
+<main class="card">
+  <img src="/img/icon-192.png" alt="JURTO">
+  <h1>Install the JURTO app</h1>
+  <p>Book a bike, auto or truck for your goods in a few taps.</p>
+  <div class="stores">
+    <a href="https://apps.apple.com/in/app/id6844907530"><img src="/img/badges/app-store.svg" alt="Download on the App Store"></a>
+    <a href="https://play.google.com/store/apps/details?id=com.jurto.app"><img src="/img/badges/google-play.png" alt="Get it on Google Play"></a>
+  </div>
+  <div class="offer">₹50 off your first booking with <b>WELCOME50</b><br>Fares above ₹150. First booking only.</div>
+  <a class="home" href="/">Visit jurto.in</a>
+</main>
+</body>
+</html>
