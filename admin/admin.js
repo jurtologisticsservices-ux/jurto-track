@@ -79,7 +79,7 @@ function closeDrawer() { $('#drawer')?.classList.remove('on'); if (!$('#modal')?
 function closeModal() { $('#modal')?.classList.remove('on'); if (!$('#drawer')?.classList.contains('on')) $('#scrim')?.classList.remove('on'); }
 
 // ask({title, text, fields:[{name,label,type,value,options,placeholder}], ok, danger}) -> values or null
-function ask({ title, text = '', fields = [], ok = 'Confirm', danger = false }) {
+function ask({ title, text = '', fields = [], ok = 'Confirm', danger = false, good = false }) {
   ensureOverlay();
   return new Promise((resolve) => {
     const m = $('#modal');
@@ -92,7 +92,7 @@ function ask({ title, text = '', fields = [], ok = 'Confirm', danger = false }) 
             : `<input class="input" name="${f.name}" type="${f.type || 'text'}" value="${esc(f.value ?? '')}" placeholder="${esc(f.placeholder || '')}">`
       }</label>`).join('')}
       <div class="err" id="merr"></div>
-      <div class="actions"><button class="btn ghost" data-a="no">Cancel</button><button class="btn ${danger ? 'bad' : 'primary'}" data-a="yes">${esc(ok)}</button></div>`;
+      <div class="actions"><button class="btn ghost" data-a="no">Cancel</button><button class="btn ${danger ? 'bad' : good ? 'good' : 'primary'}" data-a="yes">${esc(ok)}</button></div>`;
     m.classList.add('on');
     $('#scrim').classList.add('on');
     const first = $('input,select,textarea', m);
@@ -920,7 +920,8 @@ async function openDriver(id) {
         </div></div>
       <div class="sec"><h4>Documents</h4>${docs.length ? `<div class="docs">${docs.map((x, i) => `<div class="doc">
           <div class="img" data-img="${esc(urls[i])}" style="${urls[i] ? `background-image:url('${esc(urls[i])}')` : ''}">${urls[i] ? '' : 'No file'}</div>
-          <div class="meta"><b class="small">${esc(DOC_LABEL[x.document_type] || x.document_type)}</b>${chip(x.status === 'approved' ? 'ok' : x.status === 'rejected' ? 'no' : 'pending', x.status)}
+          <div class="meta"><b class="small">${esc(DOC_LABEL[x.document_type] || x.document_type)}</b>${chip(x.status === 'approved' ? 'ok' : x.status === 'rejected' || x.status === 'expired' ? 'no' : 'pending', x.status)}
+            ${x.check_note || x.expiry_date || x.reject_reason ? `<small class="muted" style="flex-basis:100%">${esc([x.checked_by === 'auto' ? 'Auto' : '', x.check_note, x.expiry_date ? 'valid till ' + x.expiry_date : '', x.status === 'rejected' ? x.reject_reason : ''].filter(Boolean).join(' · '))}</small>` : ''}
             ${x.status !== 'approved' ? `<button class="btn sm good" data-doc="${x.id}" data-st="approved">Approve</button>` : ''}${x.status !== 'rejected' ? `<button class="btn sm bad" data-doc="${x.id}" data-st="rejected">Reject</button>` : ''}</div></div>`).join('')}</div>` : '<span class="muted">No documents uploaded</span>'}</div>
       <div class="sec"><h4>Wallet</h4>
         <div style="display:flex;align-items:center;gap:12px"><div style="font-size:26px;font-weight:900;color:${bal < 0 ? 'var(--red2)' : 'inherit'}">${bal < 0 ? '−' : ''}${rupees2(Math.abs(bal))}</div><span class="muted small">${bal < 0 ? 'owes JURTO (cash commission)' : 'payable to driver'}</span><span class="grow" style="flex:1"></span><button class="btn sm" id="dadj">Adjust</button></div>
@@ -929,12 +930,27 @@ async function openDriver(id) {
       <div class="sec"><h4>Recent trips</h4>${trips.length ? trips.map((o) => `<div class="small" style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer" data-o="${o.id}"><b class="mono">#${shortId(o.id)}</b><span class="muted">${fmtDate(o.created_at)}</span><span style="flex:1"></span>${chip(o.status)}<b>${rupees(o.final_fare ?? o.estimated_fare)}</b></div>`).join('') : '<span class="muted small">No trips yet</span>'}</div>`;
     const reload = () => { openDriver(id); if (S.route === 'drivers') PAGES.drivers($('#page')); };
     const upd = async (patch, msg) => { try { await q(sb.from('drivers').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id)); toast(msg, 'ok'); reload(); } catch (e) { fail(e); } };
-    $('#dverify') && ($('#dverify').onclick = () => upd({ is_verified: true }, '✓ Driver approved — they can go online now'));
+    $('#dverify') && ($('#dverify').onclick = async () => {
+      // newest upload of each kind counts (docs are sorted newest first)
+      const need = d.fleet_owner_id ? ['driving_license', 'id_proof'] : ['driving_license', 'rc_book', 'insurance', 'id_proof'];
+      const open = need.filter((t) => docs.find((x) => x.document_type === t)?.status !== 'approved').map((t) => DOC_LABEL[t]);
+      if (open.length && !(await ask({ title: 'Approve without these?', text: 'Not approved yet: ' + open.join(', ') + '.', danger: true, ok: 'Approve anyway' }))) return;
+      upd({ is_verified: true }, '✓ Driver approved, they can go online now');
+    });
     $('#dunverify') && ($('#dunverify').onclick = async () => (await ask({ title: 'Remove verification?', text: 'The driver will not be able to go online until approved again.', danger: true, ok: 'Remove' })) && upd({ is_verified: false, is_online: false }, 'Verification removed'));
     $('#dblock') && ($('#dblock').onclick = async () => (await ask({ title: 'Block this driver?', text: 'They go offline and cannot take orders.', danger: true, ok: 'Block' })) && upd({ is_active: false, is_online: false }, 'Driver blocked'));
     $('#dunblock') && ($('#dunblock').onclick = () => upd({ is_active: true }, 'Driver unblocked'));
     $$('[data-doc]', body).forEach((b) => (b.onclick = async () => {
-      try { await q(sb.from('driver_documents').update({ status: b.dataset.st, verified_at: b.dataset.st === 'approved' ? new Date().toISOString() : null }).eq('id', b.dataset.doc)); toast('Document ' + b.dataset.st, 'ok'); reload(); } catch (e) { fail(e); }
+      const ok = b.dataset.st === 'approved', doc = docs.find((x) => x.id === b.dataset.doc);
+      const dated = ok && doc.document_type !== 'id_proof';
+      let v = {};
+      if (!ok || dated) {
+        v = await ask(ok
+          ? { title: 'Approve ' + (DOC_LABEL[doc.document_type] || 'document'), text: 'Add the last valid date so the driver is reminded before it ends.', good: true, ok: 'Approve', fields: [{ name: 'expiry', label: 'Valid till (optional)', type: 'date', value: doc.expiry_date || '' }] }
+          : { title: 'Reject ' + (DOC_LABEL[doc.document_type] || 'document'), text: 'The driver sees this reason in the app.', danger: true, ok: 'Reject', fields: [{ name: 'reason', label: 'Reason', type: 'select', options: ['The photo is not clear. Please take it again.', 'This is the wrong document.', 'The name does not match your account.', 'The vehicle number does not match.', 'This document has expired.'].map((t) => [t, t]) }] });
+        if (!v) return;
+      }
+      try { await q(sb.from('driver_documents').update({ status: b.dataset.st, verified_at: ok ? new Date().toISOString() : null, reject_reason: ok ? null : v.reason, checked_by: 'admin', ...(dated ? { expiry_date: v.expiry || null } : {}) }).eq('id', b.dataset.doc)); toast('Document ' + b.dataset.st, 'ok'); reload(); } catch (e) { fail(e); }
     }));
     $$('[data-img]', body).forEach((x) => x.dataset.img && (x.onclick = () => lightbox(x.dataset.img)));
     $$('[data-o]', body).forEach((x) => (x.onclick = () => openOrder(x.dataset.o)));
