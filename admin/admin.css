@@ -227,30 +227,6 @@ tr:last-child td { border-bottom: 0; }
 .route .p::before { background: var(--green); }
 .route .d::before { background: var(--red2); border-radius: 2px; }
 
-/* ---------- map ---------- */
-.mapbox { height: 380px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: #0d1424; }
-.mapfull { display: grid; grid-template-columns: 1fr 360px; gap: 14px; height: calc(100vh - 120px); }
-.mapfull .mapbox { height: 100%; }
-.leaflet-container { background: #0d1424; font: inherit; }
-/* OpenStreetMap tiles turned into a dark navy map */
-.dark-tiles { filter: invert(1) hue-rotate(195deg) brightness(.82) contrast(.92) saturate(.35); }
-.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--card2); color: var(--text); border: 1px solid var(--line2); box-shadow: var(--shadow); }
-.leaflet-popup-content { margin: 12px 14px; }
-.leaflet-control-attribution { background: rgba(7, 13, 26, .7) !important; color: var(--dim) !important; }
-.leaflet-control-attribution a { color: var(--muted) !important; }
-.leaflet-bar a { background: var(--card2) !important; color: var(--text) !important; border-color: var(--line2) !important; }
-.pin { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; border: 2px solid #fff; box-shadow: 0 4px 12px rgba(0, 0, 0, .5); }
-.pin.idle { background: var(--green); }
-.pin.busy { background: var(--amber); }
-.pin.pick { background: var(--green); border-radius: 50% 50% 50% 4px; width: 22px; height: 22px; font-size: 10px; font-weight: 900; color: #04210f; }
-.pin.drop { background: var(--red2); border-radius: 4px; width: 20px; height: 20px; font-size: 10px; font-weight: 900; }
-.pin.idle::after { content: ''; position: absolute; width: 30px; height: 30px; border-radius: 50%; animation: ring 2s infinite; border: 2px solid var(--green); }
-@keyframes ring { 0% { transform: scale(1); opacity: .8; } 100% { transform: scale(2.2); opacity: 0; } }
-.feed { overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-.fo { background: var(--card2); border: 1px solid var(--line2); border-radius: 14px; padding: 12px; cursor: pointer; transition: border-color .15s, transform .1s; }
-.fo:hover { border-color: #3A4D75; transform: translateY(-1px); }
-.fo .hd { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.fo .hd .grow { flex: 1; }
 .flash { animation: flash 1.4s ease; }
 @keyframes flash { 0% { box-shadow: 0 0 0 2px var(--red), 0 0 24px rgba(224, 0, 0, .6); } 100% { box-shadow: 0 0 0 0 transparent; } }
 
@@ -326,9 +302,7 @@ tr:last-child td { border-bottom: 0; }
   .top .menu-btn { display: inline-grid; }
   .gsearch, .top .bell { display: none; }
   .crumb { display: none; }
-  .two, .two.even, .three, .mapfull { grid-template-columns: 1fr; }
-  .mapfull { height: auto; }
-  .mapfull .mapbox { height: 60vh; }
+  .two, .two.even, .three { grid-template-columns: 1fr; }
   .top { padding: 12px 16px; }
   .page { padding: 16px 16px 40px; }
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -341,10 +315,6 @@ tr:last-child td { border-bottom: 0; }
   .top .clock, .top .sub { display: none; }
 }
 td .route { min-width: 200px; }
-.leaflet-control-layers { background: var(--card2) !important; color: var(--text); border: 1px solid var(--line2) !important; border-radius: 10px !important; box-shadow: var(--shadow) !important; }
-.leaflet-control-layers-expanded { padding: 8px 12px 8px 8px; }
-.leaflet-control-layers label { font-weight: 600; font-size: 12.5px; }
-.leaflet-control-layers-toggle { filter: invert(1) brightness(1.4); }
 
 /* ---------- page summary cards, search box, empty state ---------- */
 .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 16px; }
@@ -420,3 +390,128 @@ th { background: var(--panel); }
 .cand .ck { display: grid; justify-items: end; gap: 6px; text-align: right; }
 .cand .ck b { font-size: 15px; font-variant-numeric: tabular-nums; }
 .cand .ck span { font-size: 11px; color: var(--dim); }
+
+/* ---------- map ---------- */
+.mapbox { height: 380px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: #E9EDF4; isolation: isolate; }
+.leaflet-container { background: #E9EDF4; font: inherit; }
+.leaflet-container[data-map="dark"], .leaflet-container[data-map="satellite"] { background: #16223A; }
+/* OpenStreetMap fallback tiles, calmed down for the light map and turned navy for the dark one */
+.light-tiles { filter: saturate(.35) brightness(1.04); }
+.dark-tiles { filter: invert(1) hue-rotate(195deg) brightness(.82) contrast(.92) saturate(.35); }
+.leaflet-control-attribution { background: rgba(255, 255, 255, .75) !important; color: #5D6A86 !important; font-size: 10px; }
+.leaflet-control-attribution a { color: #4F5D78 !important; }
+.leaflet-bar { border: 0 !important; border-radius: 12px !important; overflow: hidden; box-shadow: 0 4px 16px rgba(15, 23, 42, .18) !important; }
+.leaflet-bar a { width: 36px !important; height: 36px !important; line-height: 36px !important; background: var(--panel) !important; color: var(--text) !important; border-color: var(--line) !important; }
+.leaflet-bar a:hover { background: var(--card2) !important; }
+
+/* vehicles: free = green, on a trip = blue, offline = grey */
+.mk { --st: #16A34A; position: relative; width: 56px; height: 56px; display: grid; place-items: center; }
+.mk.trip, .ldr.trip, .hd.trip { --st: #2563EB; }
+.mk.off, .ldr.off, .hd.off { --st: #94A3B8; }
+.ldr, .hd { --st: #16A34A; }
+.mk .veh { grid-area: 1 / 1; display: grid; transition: transform .5s ease; filter: drop-shadow(0 2px 3px rgba(15, 23, 42, .4)); }
+.mk .veh svg { transition: transform .2s; transform: scale(.82); overflow: visible; }
+.mk .halo { grid-area: 1 / 1; width: 46px; height: 46px; border-radius: 50%; background: var(--st); opacity: .16; }
+.mk .dot { display: none; grid-area: 1 / 1; width: 14px; height: 14px; border-radius: 50%; background: var(--st); border: 2.5px solid #fff; box-shadow: 0 1px 5px rgba(15, 23, 42, .45); }
+.mk.off { opacity: .75; }
+.mk.weak .veh { opacity: .55; }
+.mk.weak .halo { background: #F59E0B; opacity: .3; }
+.mk:hover .veh svg, .mk.on .veh svg { transform: scale(1); }
+.mk.on .halo { width: 56px; height: 56px; opacity: .28; box-shadow: 0 0 0 2px var(--st); animation: halo 2s ease-out infinite; }
+@keyframes halo { 50% { opacity: .14; } }
+.far .mk .veh svg { transform: scale(.62); }
+.far .mk .halo { width: 36px; height: 36px; }
+.dots .mk:not(.on) .veh, .dots .mk:not(.on) .halo { display: none; }
+.dots .mk:not(.on) .dot { display: block; }
+.leaflet-tooltip.mk-tip { background: #0F1F45; color: #fff; border: 0; border-radius: 8px; padding: 4px 9px; font-weight: 700; font-size: 12px; box-shadow: 0 4px 12px rgba(15, 23, 42, .3); }
+.leaflet-tooltip.mk-tip::before { display: none; }
+.stop { position: relative; width: 26px; height: 34px; filter: drop-shadow(0 2px 3px rgba(15, 23, 42, .35)); }
+.stop.pick { color: #16A34A; }
+.stop.drop { color: #DC2626; }
+.stop b { position: absolute; left: 50%; bottom: 38px; transform: translateX(-50%); background: #F59E0B; color: #1F1300; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 8px; white-space: nowrap; }
+
+/* live dispatch: driver list beside a full height map */
+.ld { display: grid; grid-template-columns: 340px minmax(0, 1fr); height: calc(100vh - 120px); min-height: 520px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+.ld.big { position: fixed; inset: 0; z-index: 950; height: auto; border: 0; border-radius: 0; }
+.ldside { display: flex; flex-direction: column; gap: 12px; padding: 14px; min-height: 0; border-right: 1px solid var(--line); }
+.ldside .sbox { min-width: 0; flex: none; }
+.ldside .tabs { flex-wrap: nowrap; background: var(--card2); }
+.ldside .tab { flex: 1; }
+.ldside .tab.on { background: var(--panel); }
+.ldkpi { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.ldk { border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 9px 4px 8px; cursor: pointer; text-align: center; transition: border-color .15s, background .15s; }
+.ldk b { display: block; font-size: 20px; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ldk span { font-size: 11px; font-weight: 600; color: var(--muted); }
+.ldk.free b { color: #16A34A; }
+.ldk.trip b { color: #3B74F0; }
+.ldk.offline b { color: var(--dim); }
+.ldk:hover { border-color: var(--line2); }
+.ldk.on { background: var(--card2); border-color: var(--text); }
+.ldlist { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -14px -14px; padding: 0 8px 14px; }
+.ldr { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 9px 8px; border-radius: 12px; cursor: pointer; }
+.ldr + .ldr { margin-top: 2px; }
+.ldr:hover, .ldr.on { background: var(--card2); }
+.ldr.on { box-shadow: inset 3px 0 0 var(--st); }
+.ldr:focus-visible, .ldo:focus-visible, .ldk:focus-visible, .ldbtn:focus-visible, .ldseg button:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.vthumb { width: 40px; height: 44px; border-radius: 11px; background: var(--card2); display: grid; place-items: center; overflow: hidden; }
+.ldr:hover .vthumb, .ldr.on .vthumb { background: var(--panel); }
+.vthumb svg { height: 36px; width: 30px; }
+.ld .tx { min-width: 0; }
+.ld .tx b, .ld .tx small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ld .tx b { font-size: 14px; font-weight: 700; }
+.ld small { color: var(--muted); font-size: 11.5px; }
+.ldr .rt { display: grid; justify-items: end; gap: 3px; }
+.ldr .chip { padding: 2px 8px; font-size: 11px; }
+.nosig { color: #B45309; font-weight: 700; }
+:root[data-theme="dark"] .nosig { color: #FCD34D; }
+.ldo { padding: 12px; border: 1px solid var(--line); border-radius: 14px; margin: 0 6px 8px; cursor: pointer; }
+.ldo:hover, .ldo.on { border-color: var(--line2); background: var(--card2); }
+.ldo .hd { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.ldo .hd .grow { flex: 1; }
+.ldo .ft { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; }
+.ldo .ft span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ldo .ft b { white-space: nowrap; color: #B45309; }
+.ldo .ft b.late { color: var(--red2); }
+.ldo .btn { margin-top: 10px; width: 100%; }
+
+.ldmap { position: relative; min-width: 0; min-height: 0; }
+.ldmap .mapbox { height: 100%; border: 0; border-radius: 0; }
+.ldlegend, .ldtools { position: absolute; top: 14px; z-index: 10; display: flex; align-items: center; }
+.ldlegend { left: 14px; gap: 14px; background: var(--panel); border-radius: 12px; padding: 0 14px; height: 36px; font-size: 12px; font-weight: 600; box-shadow: 0 4px 16px rgba(15, 23, 42, .14); }
+.ldlegend span::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 3px; background: #16A34A; margin-right: 6px; }
+.ldlegend .trip::before { background: #2563EB; }
+.ldlegend .off::before { background: #94A3B8; }
+.ldlegend .pick::before { border-radius: 50%; box-sizing: border-box; background: #fff; border: 3px solid #16A34A; }
+.ldlegend .drop::before { background: #DC2626; border-radius: 1px; }
+.ldtools { right: 14px; gap: 8px; }
+.ldseg { display: flex; background: var(--panel); border-radius: 12px; padding: 3px; box-shadow: 0 4px 16px rgba(15, 23, 42, .14); }
+.ldseg button { border: 0; background: transparent; height: 30px; padding: 0 11px; border-radius: 9px; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.ldseg button.on { background: var(--card2); color: var(--text); font-weight: 700; }
+.ldbtn { width: 36px; height: 36px; border: 0; border-radius: 12px; background: var(--panel); color: var(--text); display: grid; place-items: center; cursor: pointer; box-shadow: 0 4px 16px rgba(15, 23, 42, .14); }
+.ldbtn:hover { background: var(--card2); }
+.ldcard { position: absolute; left: 14px; top: 62px; z-index: 11; width: 300px; max-height: calc(100% - 100px); overflow-y: auto; background: var(--panel); border-radius: 18px; padding: 14px; display: none; gap: 12px; box-shadow: 0 12px 36px rgba(15, 23, 42, .24); }
+.ldcard.on { display: grid; grid-template-columns: minmax(0, 1fr); }
+.ldcard .hd { display: flex; align-items: center; gap: 11px; }
+.ldcard .hd .tx { flex: 1; }
+.ldcard .hd .tx b { font-size: 16px; }
+.ldcard .x { width: 30px; height: 30px; font-size: 16px; border: 0; background: var(--card2); }
+.ldcard .meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.plate { font-weight: 800; font-size: 12px; letter-spacing: .6px; padding: 3px 8px; border-radius: 6px; border: 1.5px solid var(--text); white-space: nowrap; }
+.ldcard .tripbox { border-top: 1px solid var(--line); padding-top: 11px; display: grid; gap: 7px; font-size: 13px; }
+.ldcard .acts { display: flex; gap: 7px; flex-wrap: wrap; }
+.ldcard .acts .btn { flex: 1; text-decoration: none; }
+.ldcard .btn.sel { border-color: #2563EB; color: #3B74F0; }
+.near { display: grid; gap: 4px; }
+.near button { display: flex; justify-content: space-between; gap: 10px; border: 0; background: var(--card2); border-radius: 9px; padding: 7px 10px; font-size: 12.5px; cursor: pointer; text-align: left; }
+@media (max-width: 1250px) { .ld { grid-template-columns: 300px minmax(0, 1fr); } .ldlegend { display: none; } .ldcard { top: 14px; } }
+@media (max-width: 900px) {
+  .ld, .ld.big { grid-template-columns: minmax(0, 1fr); grid-template-rows: 56vh auto; height: auto; }
+  .ld.big { overflow-y: auto; }
+  .ldmap { order: -1; }
+  .ldside { border-right: 0; border-top: 1px solid var(--line); }
+  .ldlist { max-height: 60vh; }
+  .ldcard { top: auto; left: 10px; right: 10px; bottom: 30px; width: auto; max-height: 62%; }
+  .ldtools { right: 10px; top: 10px; }
+  .ldmap:has(.ldcard.on) .leaflet-control-zoom { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .mk .veh, .mk .veh svg { transition: none; } .mk.on .halo { animation: none; } }

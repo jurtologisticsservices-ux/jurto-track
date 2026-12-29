@@ -203,6 +203,8 @@ const ICONS = {
   promos: '<path d="M3 7h18v3.5a2 2 0 0 0 0 4V18H3v-3.5a2 2 0 0 0 0-4z"/><path d="M14 7v11" stroke-dasharray="2 2.5"/>',
   support: '<path d="M3 15v-3a9 9 0 0 1 18 0v3"/><rect x="2" y="14" width="5" height="7" rx="2"/><rect x="17" y="14" width="5" height="7" rx="2"/>',
   settings: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+  fit: '<path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="12" r="2.5"/>',
+  full: '<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
   chev: '<path d="m9 6 6 6-6 6"/>',
@@ -273,6 +275,8 @@ function renderShell() {
   $('#menu').onclick = () => $('#side').classList.toggle('open');
   $('#theme').onclick = () => {
     setTheme(theme() === 'light' ? 'dark' : 'light');
+    S.maps.forEach(setBase);
+    if ($('#ldstyle')) $('#ldstyle').innerHTML = styleBtns();
     $('#theme').innerHTML = ico(theme() === 'light' ? 'moon' : 'sun');
     if (['dashboard'].includes(S.route)) PAGES.dashboard($('#page'), true).catch(() => {});
   };
@@ -332,82 +336,151 @@ function stopLive() {
 }
 
 /* ---------------- map ---------------- */
-// Google Maps (website key, locked to this site) drawn inside Leaflet through GoogleMutant, so the pins,
-// popups and route lines stay the same. If Google refuses the key, the maps fall back to OpenStreetMap.
-const GMAP_DARK = [
-  { elementType: 'geometry', stylers: [{ color: '#0F1A2E' }] },
-  { elementType: 'labels.text.fill', stylers: [{ color: '#8A97B2' }] },
-  { elementType: 'labels.text.stroke', stylers: [{ color: '#0B1220' }] },
-  { featureType: 'administrative', elementType: 'geometry', stylers: [{ color: '#2A3958' }] },
-  { featureType: 'landscape.man_made', elementType: 'geometry', stylers: [{ color: '#121D33' }] },
+// Google Maps (website key, locked to this site) drawn inside Leaflet through GoogleMutant, so the vehicles,
+// pins and route lines stay the same. If Google refuses the key, the maps fall back to OpenStreetMap.
+const GMAP_LIGHT = [
+  { elementType: 'geometry', stylers: [{ color: '#F1F3F7' }] },
+  { elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: '#66728A' }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: '#FFFFFF' }] },
+  { featureType: 'administrative', elementType: 'geometry', stylers: [{ color: '#D5DBE6' }] },
+  { featureType: 'administrative.land_parcel', stylers: [{ visibility: 'off' }] },
   { featureType: 'poi', stylers: [{ visibility: 'off' }] },
-  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#1F2B45' }] },
-  { featureType: 'road', elementType: 'labels.text.fill', stylers: [{ color: '#6B7896' }] },
-  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#2D3F66' }] },
+  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ visibility: 'on' }, { color: '#DDEBDD' }] },
+  { featureType: 'road', elementType: 'geometry.fill', stylers: [{ color: '#FFFFFF' }] },
+  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#E1E6EE' }] },
+  { featureType: 'road.arterial', elementType: 'geometry.stroke', stylers: [{ color: '#D6DCE7' }] },
+  { featureType: 'road.highway', elementType: 'geometry.fill', stylers: [{ color: '#DCE3EF' }] },
+  { featureType: 'road.highway', elementType: 'geometry.stroke', stylers: [{ color: '#BFCADC' }] },
   { featureType: 'transit', stylers: [{ visibility: 'off' }] },
-  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#070D1A' }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#C9DDF0' }] },
+];
+const GMAP_DARK = [
+  { elementType: 'geometry', stylers: [{ color: '#16223A' }] },
+  { elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: '#A3B0CA' }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: '#0F1A2E' }] },
+  { featureType: 'administrative', elementType: 'geometry', stylers: [{ color: '#34466C' }] },
+  { featureType: 'administrative.land_parcel', stylers: [{ visibility: 'off' }] },
+  { featureType: 'poi', stylers: [{ visibility: 'off' }] },
+  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#2B3B5C' }] },
+  { featureType: 'road', elementType: 'labels.text.fill', stylers: [{ color: '#8A99B8' }] },
+  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#43588A' }] },
+  { featureType: 'transit', stylers: [{ visibility: 'off' }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0A1428' }] },
 ];
 window.jurtoNoGoogle = () => {
   if (S.noGoogle) return;
   S.noGoogle = true;
   if (S.user && $('#page')) { toast('Google Maps is unavailable right now, showing OpenStreetMap'); route(); }
 };
-function osmLayer() {
-  // OpenStreetMap tiles, darkened to the console's navy with a CSS filter (.dark-tiles)
-  return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19, className: 'dark-tiles',
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-  });
+const googleOk = () => !(S.noGoogle || window.gmFailed || !L.gridLayer.googleMutant);
+// Light, dark or satellite. Until one is picked, the map follows the console theme.
+function mapStyle() {
+  let p = '';
+  try { p = localStorage.getItem('jurto_map_style') || ''; } catch (_) {}
+  return ['light', 'dark'].includes(p) || (p === 'satellite' && googleOk()) ? p : theme();
+}
+function setBase(m) {
+  const k = mapStyle();
+  if (m._style === k) return;
+  m._bases ||= {};
+  if (m._style) m.removeLayer(m._bases[m._style]);
+  m._style = k;
+  m._bases[k] ||= googleOk()
+    ? L.gridLayer.googleMutant({ type: k === 'satellite' ? 'hybrid' : 'roadmap', styles: k === 'light' ? GMAP_LIGHT : k === 'dark' ? GMAP_DARK : undefined, maxZoom: 21 })
+    : L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, className: k === 'dark' ? 'dark-tiles' : 'light-tiles', attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' });
+  m._bases[k].addTo(m);
+  m.getContainer().dataset.map = k;
 }
 function makeMap(el, zoom = 11) {
-  const m = L.map(el, { zoomControl: true, attributionControl: true }).setView(CHENNAI, zoom);
-  if (S.noGoogle || window.gmFailed || !L.gridLayer.googleMutant) {
-    osmLayer().addTo(m);
-  } else {
-    const layers = {
-      Dark: L.gridLayer.googleMutant({ type: 'roadmap', styles: GMAP_DARK, maxZoom: 21 }),
-      Map: L.gridLayer.googleMutant({ type: 'roadmap', maxZoom: 21 }),
-      Satellite: L.gridLayer.googleMutant({ type: 'hybrid', maxZoom: 21 }),
-    };
-    let pick = 'Dark';
-    try { pick = localStorage.getItem('jurto_map') || 'Dark'; } catch (_) {}
-    (layers[pick] || layers.Dark).addTo(m);
-    L.control.layers(layers, null, { position: 'topright' }).addTo(m);
-    m.on('baselayerchange', (e) => { try { localStorage.setItem('jurto_map', e.name); } catch (_) {} });
-  }
+  const m = L.map(el, { zoomControl: false, attributionControl: true }).setView(CHENNAI, zoom);
+  m.attributionControl.setPrefix(false);
+  L.control.zoom({ position: 'bottomright' }).addTo(m);
+  setBase(m);
+  const far = () => { el.classList.toggle('far', m.getZoom() < 12); el.classList.toggle('dots', m.getZoom() < 10); };
+  m.on('zoomend', far);
+  far();
+  const ro = window.ResizeObserver && new ResizeObserver(() => m.invalidateSize());
+  if (ro) { ro.observe(el); m.on('unload', () => ro.disconnect()); }
   S.maps.push(m);
   return m;
 }
-const icon = (cls, html = '') => L.divIcon({ className: '', html: `<div class="pin ${cls}">${html}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] });
 
+// Vehicles seen from above, pointing up. The load area takes the status colour (--st), so a driver's state
+// can be read without a legend. Drawn here, no image files.
+const GLASS = '#1B2A4A', BODY = '#FFFFFF', EDGE = '#33415C';
+function truckSvg(w, h, cab, open) {
+  const x = (40 - w) / 2, r = x + w, top = cab + 3;
+  const load = open
+    ? `<rect x="${x}" y="${top}" width="${w}" height="${h - top - 2}" rx="2.5" fill="${BODY}" stroke="${EDGE}"/><rect x="${x + 2.5}" y="${top + 2.5}" width="${w - 5}" height="${h - top - 7}" rx="1.5" fill="var(--st)"/>`
+    : `<rect x="${x}" y="${top}" width="${w}" height="${h - top - 2}" rx="2.5" fill="var(--st)" stroke="${EDGE}"/><rect x="${x + 2}" y="${top + 2}" width="${w - 4}" height="${h - top - 6}" rx="1.5" fill="#fff" opacity=".16"/>`;
+  let ribs = '';
+  for (let y = top + 8; y < h - 7; y += 7) ribs += `<path d="M${x + 3.5} ${y}H${r - 3.5}" stroke="#fff" stroke-opacity=".45"/>`;
+  return `<svg viewBox="0 0 40 ${h}" height="${h}" width="40"><path d="M${x + 5} ${cab - 2}h${w - 10}v8h-${w - 10}z" fill="${EDGE}"/>${load}${ribs}
+    <path d="M${x - 2.5} 9h3M${r - .5} 9h3" stroke="${EDGE}" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M${x} 7q0-5.5 6-5.5h${w - 12}q6 0 6 5.5v${cab - 8}q0 2-2 2h-${w - 4}q-2 0-2-2z" fill="${BODY}" stroke="${EDGE}"/>
+    <path d="M${x + 2.5} 11q${w / 2 - 2.5}-5 ${w - 5} 0l-1.6 4.5h-${w - 8.2}z" fill="${GLASS}"/><path d="M${x + 2} 4.5l3-1.4M${r - 2} 4.5l-3-1.4" stroke="#FBBF24" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+}
+const VEH = {
+  bike: `<svg viewBox="0 0 40 44" height="44" width="40"><path d="M20 3v8M20 32v9" stroke="${EDGE}" stroke-width="5" stroke-linecap="round"/><path d="M10.5 12.5q9.5-4 19 0" fill="none" stroke="${EDGE}" stroke-width="2.6" stroke-linecap="round"/><path d="M12 14l3 8M28 14l-3 8" stroke="#8FA0BF" stroke-width="3.4" stroke-linecap="round"/><ellipse cx="20" cy="22" rx="7.5" ry="5" fill="#8FA0BF" stroke="${EDGE}"/><circle cx="20" cy="19" r="5" fill="${BODY}" stroke="${EDGE}"/><path d="M16.4 17.4q3.6-3.4 7.2 0" fill="none" stroke="${GLASS}" stroke-width="2.4" stroke-linecap="round"/><rect x="11" y="26" width="18" height="13" rx="2.5" fill="var(--st)" stroke="${EDGE}"/><path d="M20 27v11" stroke="#fff" stroke-opacity=".5" stroke-width="2"/></svg>`,
+  auto: `<svg viewBox="0 0 40 46" height="46" width="40"><rect x="18" y="1" width="4" height="8" rx="2" fill="${EDGE}"/><path d="M9.500 21q1.500-16 10.500-16t10.500 16z" fill="${BODY}" stroke="${EDGE}"/><path d="M12.500 17q1.500-7.500 7.500-7.500t7.500 7.500z" fill="${GLASS}"/><path d="M6.500 28v9M33.500 28v9" stroke="${EDGE}" stroke-width="4" stroke-linecap="round"/><rect x="8" y="19" width="24" height="25" rx="4" fill="var(--st)" stroke="${EDGE}"/><rect x="10.500" y="21.500" width="19" height="6" rx="2" fill="#fff" opacity=".85"/><path d="M12 33h16M12 38h16" stroke="#fff" stroke-opacity=".45"/></svg>`,
+  ace: truckSvg(21, 50, 17, false),
+  pickup: truckSvg(22, 56, 20, true),
+  big: truckSvg(25, 66, 18, false),
+};
+function vehKind(type) {
+  const t = String(type || '').toLowerCase();
+  return /bike|2-?wheel/.test(t) ? 'bike' : /auto|3-?wheel/.test(t) ? 'auto' : /407/.test(t) ? 'big' : /pickup/.test(t) ? 'pickup' : 'ace';
+}
+const mainVehicle = (d) => (d?.vehicles || []).find((v) => v.is_active) || (d?.vehicles || [])[0];
+const vehIcon = (kind, st, deg, weak) => L.divIcon({ className: '', iconSize: [56, 56], iconAnchor: [28, 28], html: `<div class="mk ${st}${weak ? ' weak' : ''}"><i class="halo"></i><i class="dot"></i><div class="veh" style="transform:rotate(${deg}deg)">${VEH[kind]}</div></div>` });
+// green = pickup, red = drop
+const stopIcon = (kind, tag = '') => L.divIcon({ className: '', iconSize: [26, 34], iconAnchor: [13, 33], html: `<div class="stop ${kind}">${tag ? `<b>${esc(tag)}</b>` : ''}<svg viewBox="0 0 26 34" width="26" height="34"><path d="M13 33C13 33 24.500 20.800 24.500 12.500a11.500 11.500 0 1 0-23 0C1.500 20.800 13 33 13 33z" fill="currentColor" stroke="#fff" stroke-width="1.500"/>${kind === 'pick' ? '<circle cx="13" cy="12.500" r="4.200" fill="#fff"/>' : '<rect x="9" y="8.500" width="8" height="8" rx="1.300" fill="#fff"/>'}</svg></div>` });
+
+const SEEN_DAYS = 7;
+// drivers = online with a position from the last 15 minutes. rest = everyone else seen in the last 7 days.
 async function liveData() {
-  const since = new Date(Date.now() - 15 * 60000).toISOString();
+  const since = new Date(Date.now() - SEEN_DAYS * 864e5).toISOString();
   const [locs, active] = await Promise.all([
-    q(sb.from('driver_locations').select('driver_id,latitude,longitude,is_online,recorded_at,drivers(first_name,last_name,phone,is_online)').gte('recorded_at', since).order('recorded_at', { ascending: false }).limit(3000)),
+    q(sb.from('driver_locations').select('driver_id,latitude,longitude,is_online,recorded_at,drivers(first_name,last_name,phone,is_online,rating,vehicles(registration_number,vehicle_type_id,is_active))').gte('recorded_at', since).order('recorded_at', { ascending: false }).limit(3000)),
     q(sb.from('orders').select('id,status,created_at,accepted_at,arrived_at,started_at,pickup_lat,pickup_lng,dropoff_lat,dropoff_lng,pickup_address,dropoff_address,estimated_fare,payment_method,vehicle_type_id,driver_id,driver_name,customers(first_name,last_name,phone)').in('status', ['pending', 'accepted', 'in_transit']).order('created_at', { ascending: false }).limit(200)),
   ]);
   const seen = new Set();
-  const drivers = [];
+  const drivers = [], rest = [];
   for (const l of locs) {
-    if (seen.has(l.driver_id)) continue;
+    if (seen.has(l.driver_id) || l.latitude == null) continue;
     seen.add(l.driver_id);
-    if (l.is_online && l.drivers?.is_online) drivers.push(l);
+    (l.is_online && l.drivers?.is_online && Date.now() - new Date(l.recorded_at) < 15 * 60000 ? drivers : rest).push(l);
   }
   const busy = new Set(active.filter((o) => o.driver_id).map((o) => o.driver_id));
-  return { drivers, active, busy };
+  return { drivers, rest, active, busy };
 }
 
 // Driver trails are built from the positions seen while the console is open (the app keeps one row per
 // driver and updates it), so a trail grows as a driver moves.
 S.trails = new Map();
+S.heads = new Map();
+// Direction of travel in degrees, from the last two positions at least 8 m apart (GPS jitter is ignored).
+function bearing(a, b) {
+  const r = Math.PI / 180, dl = (b[1] - a[1]) * r;
+  return (Math.atan2(Math.sin(dl) * Math.cos(b[0] * r), Math.cos(a[0] * r) * Math.sin(b[0] * r) - Math.sin(a[0] * r) * Math.cos(b[0] * r) * Math.cos(dl)) / r + 360) % 360;
+}
 function trailPush(id, p) {
   const t = S.trails.get(id) || [];
   const last = t[t.length - 1];
-  if (!last || Math.abs(last[0] - p[0]) + Math.abs(last[1] - p[1]) > 0.00004) t.push(p);
+  if (!last || L.latLng(last).distanceTo(p) > 8) {
+    if (last) {
+      const h = S.heads.get(id) || 0;
+      S.heads.set(id, h + ((bearing(last, p) - h) % 360 + 540) % 360 - 180); // turn the short way round
+    }
+    t.push(p);
+  }
   if (t.length > 60) t.shift();
   S.trails.set(id, t);
   return t;
 }
+const turn = (mk, id) => { const v = mk.getElement()?.querySelector('.veh'); if (v) v.style.transform = `rotate(${S.heads.get(id) || 0}deg)`; };
 function glide(mk, to, ms = 1600) {
   const from = mk.getLatLng();
   if (Math.abs(from.lat - to[0]) + Math.abs(from.lng - to[1]) < 1e-7) return;
@@ -423,56 +496,82 @@ function glide(mk, to, ms = 1600) {
 function moveDriver(r) {
   if (!r?.driver_id || r.latitude == null) return;
   const p = [num(r.latitude), num(r.longitude)];
-  let known = false;
+  // the live page also knows drivers hidden by the current filter
+  const row = S.route === 'live' && [...(S.ld.data?.drivers || []), ...(S.ld.data?.rest || [])].find((l) => l.driver_id === r.driver_id);
+  let known = !!row, change = r.is_online === false;
+  if (row) {
+    if (!!row.is_online !== !!r.is_online || S.ld.data.rest.includes(row) && r.is_online) change = true;
+    Object.assign(row, { latitude: r.latitude, longitude: r.longitude, recorded_at: r.recorded_at });
+    liveSoon();
+  }
   for (const m of S.maps) {
     const d = m._drv?.get(r.driver_id);
     if (!d) continue;
     known = true;
     if (r.is_online === false) continue;
-    glide(d.mk, p);
     d.tr.setLatLngs(trailPush(r.driver_id, p));
+    turn(d.mk, r.driver_id);
+    glide(d.mk, p);
+    if (m === S.lmap && S.ld.follow && S.ld.sel?.id === r.driver_id) m.panTo(p, { duration: 1.2 });
   }
-  if (!known || r.is_online === false) refreshSoon();
+  if (!known || change) refreshSoon();
 }
 
-function paintMap(m, { drivers, active, busy }, layer) {
+const LINE = { free: '#16A34A', trip: '#2563EB', off: '#94A3B8', wait: '#F59E0B' };
+// A driver whose phone has not reported for 3 minutes (the app reports every minute) has lost signal.
+const weakSignal = (l) => Date.now() - new Date(l.recorded_at) > 3 * 60000;
+const waitMin = (o) => Math.max(0, Math.floor((Date.now() - new Date(o.created_at)) / 60000));
+// opt: rows = drivers to show (default: online), sel = { kind, id } drawn on top, onDriver / onOrder = clicks
+function paintMap(m, { drivers, active, busy }, layer, opt = {}) {
   if (layer) layer.clearLayers(); else layer = L.layerGroup().addTo(m);
-  const pts = [];
+  const rows = opt.rows || drivers, sel = opt.sel;
+  const pts = [], legs = new Map();
   for (const o of active) {
     if (o.pickup_lat == null) continue;
-    const p = [num(o.pickup_lat), num(o.pickup_lng)], d = [num(o.dropoff_lat), num(o.dropoff_lng)];
+    const p = [num(o.pickup_lat), num(o.pickup_lng)], d = o.dropoff_lat != null && [num(o.dropoff_lat), num(o.dropoff_lng)];
+    const on = sel && (sel.id === o.id || sel.id === o.driver_id), wait = o.status === 'pending';
+    const click = () => (opt.onOrder || openOrder)(o.id), z = on ? 400 : 0;
     pts.push(p);
-    L.marker(p, { icon: L.divIcon({ className: '', html: '<div class="pin pick">P</div>', iconSize: [22, 22], iconAnchor: [11, 22] }) })
-      .bindPopup(`<b>#${shortId(o.id)}</b> ${chip(o.status)}<br>${esc(o.pickup_address)}<br><span class="muted">${rupees(o.estimated_fare)} · ${esc(S.vtypes[o.vehicle_type_id] || '')}</span>`)
-      .on('click', () => openOrder(o.id)).addTo(layer);
-    if (o.dropoff_lat != null) {
-      L.marker(d, { icon: L.divIcon({ className: '', html: '<div class="pin drop">D</div>', iconSize: [20, 20], iconAnchor: [10, 10] }) }).addTo(layer);
-      L.polyline([p, d], { color: o.status === 'pending' ? '#F59E0B' : '#60A5FA', weight: 2, opacity: .55, dashArray: '6 6' }).addTo(layer);
-    }
+    if (o.status !== 'in_transit' || on) L.marker(p, { icon: stopIcon('pick', wait ? waitMin(o) + ' min' : ''), zIndexOffset: z, title: 'Pickup #' + shortId(o.id) }).on('click', click).addTo(layer);
+    if (!d) continue;
+    pts.push(d);
+    if (!wait || on) L.marker(d, { icon: stopIcon('drop'), zIndexOffset: z, title: 'Drop #' + shortId(o.id) }).on('click', click).addTo(layer);
+    if (!wait || on) L.polyline([p, d], { color: wait ? LINE.wait : LINE.trip, weight: on ? 4 : 2, opacity: on ? .85 : .3, dashArray: on ? '1 9' : '2 7', lineCap: 'round', interactive: false }).addTo(layer);
+    if (o.driver_id) legs.set(o.driver_id, { to: o.status === 'in_transit' ? d : p, on });
   }
   if (!m._drv) { m._drv = new Map(); m._dl = L.layerGroup().addTo(m); }
-  const keep = new Set();
-  for (const l of drivers) {
-    const p = [num(l.latitude), num(l.longitude)];
+  const keep = new Set(), online = new Set(drivers.map((l) => l.driver_id));
+  for (const l of rows) {
+    const id = l.driver_id, p = [num(l.latitude), num(l.longitude)];
     pts.push(p);
-    keep.add(l.driver_id);
-    const isBusy = busy.has(l.driver_id);
-    const trail = trailPush(l.driver_id, p);
-    const popup = `<b>${esc(name(l.drivers))}</b><br>${isBusy ? '🟠 On a trip' : '🟢 Free'} · ${ago(l.recorded_at)}<br><a href="tel:${esc(l.drivers?.phone)}">${esc(l.drivers?.phone || '')}</a>`;
-    let dv = m._drv.get(l.driver_id);
+    keep.add(id);
+    const st = busy.has(id) ? 'trip' : online.has(id) ? 'free' : 'off';
+    const weak = st !== 'off' && weakSignal(l), on = sel?.id === id;
+    const kind = vehKind(S.vtypes[mainVehicle(l.drivers)?.vehicle_type_id]);
+    const trail = trailPush(id, p), key = [kind, st, weak].join();
+    let dv = m._drv.get(id);
     if (!dv) {
-      const tr = L.polyline(trail, { color: isBusy ? '#F59E0B' : '#22C55E', weight: 3, opacity: .5, lineCap: 'round' }).addTo(m._dl);
-      const mk = L.marker(p, { icon: icon(isBusy ? 'busy' : 'idle', '🚚'), zIndexOffset: 500 }).on('click', () => openDriver(l.driver_id)).addTo(m._dl);
-      dv = { mk, tr, busy: isBusy };
-      m._drv.set(l.driver_id, dv);
+      const tr = L.polyline(trail, { weight: 4, opacity: .35, lineCap: 'round', interactive: false }).addTo(m._dl);
+      const mk = L.marker(p, { icon: vehIcon(kind, st, S.heads.get(id) || 0, weak), zIndexOffset: 500, alt: name(l.drivers) }).on('click', () => (opt.onDriver || openDriver)(id)).addTo(m._dl);
+      mk.on('move', () => { if (dv.leg) dv.leg.setLatLngs([mk.getLatLng(), dv.to]); });
+      mk.bindTooltip(esc(name(l.drivers)), { direction: 'bottom', offset: [0, 22], className: 'mk-tip' });
+      dv = { mk, tr, key };
+      m._drv.set(id, dv);
     } else {
+      if (dv.key !== key) { dv.mk.setIcon(vehIcon(kind, st, S.heads.get(id) || 0, weak)); dv.key = key; }
+      turn(dv.mk, id);
       glide(dv.mk, p);
       dv.tr.setLatLngs(trail);
-      if (dv.busy !== isBusy) { dv.mk.setIcon(icon(isBusy ? 'busy' : 'idle', '🚚')); dv.tr.setStyle({ color: isBusy ? '#F59E0B' : '#22C55E' }); dv.busy = isBusy; }
     }
-    dv.mk.bindPopup(popup);
+    dv.tr.setStyle({ color: LINE[st] });
+    dv.mk.setZIndexOffset(on ? 900 : 500);
+    dv.mk.getElement()?.firstElementChild?.classList.toggle('on', !!on);
+    // driver to the next stop
+    const leg = legs.get(id);
+    dv.to = leg?.to;
+    dv.leg = leg ? L.polyline([dv.mk.getLatLng(), leg.to], { color: LINE.trip, weight: leg.on ? 5 : 3, opacity: leg.on ? .9 : .45, lineCap: 'round', interactive: false }).addTo(layer) : null;
   }
-  for (const [id, dv] of m._drv) if (!keep.has(id)) { m._dl.removeLayer(dv.mk); m._dl.removeLayer(dv.tr); m._drv.delete(id); }
+  for (const [id, dv] of m._drv) if (!keep.has(id)) { cancelAnimationFrame(dv.mk._anim); m._dl.removeLayer(dv.mk); m._dl.removeLayer(dv.tr); m._drv.delete(id); }
   return { layer, pts };
 }
 
@@ -627,32 +726,178 @@ PAGES.dashboard = async (el, quiet) => {
 };
 
 /* ---------- live dispatch ---------- */
-PAGES.live = async (el, quiet) => {
-  if (!quiet || !$('#lmap')) {
-    el.innerHTML = `<div class="mapfull"><div class="mapbox" id="lmap"></div><div class="card feed" id="lfeed"></div></div>`;
-    S.lmap = makeMap($('#lmap'), 11);
-    S.llayer = null;
-  }
-  const live = await liveData();
-  const r = paintMap(S.lmap, live, S.llayer);
-  S.llayer = r.layer;
-  if (!quiet && r.pts.length) S.lmap.fitBounds(L.latLngBounds(r.pts).pad(0.25), { maxZoom: 14 });
-  setTimeout(() => S.lmap?.invalidateSize(), 50);
-  $('#psub').textContent = `${live.drivers.length} drivers online · ${live.busy.size} on a trip · ${live.active.length} live orders`;
-  const free = live.drivers.length - [...live.busy].filter((id) => live.drivers.some((d) => d.driver_id === id)).length;
-  $('#lfeed').innerHTML = `
-    <h3>Live orders<span class="grow"></span><span class="chip ok">${free} free</span></h3>
-    ${live.active.length ? live.active.map((o) => {
-      const wait = o.status === 'pending' ? Math.floor((Date.now() - new Date(o.created_at)) / 60000) : null;
-      return `<div class="fo" data-o="${o.id}">
+S.ld = { tab: 'drivers', f: 'active', q: '', sel: null, follow: false, data: null };
+const LD_ST = { free: ['ok', 'Free'], trip: ['accepted', 'On trip'], off: ['grey', 'Offline'] };
+function liveRows() {
+  const { drivers, rest, busy } = S.ld.data;
+  const by = (a, b) => name(a.drivers).localeCompare(name(b.drivers));
+  const trip = [...drivers, ...rest].filter((l) => busy.has(l.driver_id)).sort(by);
+  const free = drivers.filter((l) => !busy.has(l.driver_id)).sort(by);
+  const offline = rest.filter((l) => !busy.has(l.driver_id));
+  return { active: [...free, ...trip], free, trip, offline };
+}
+const VSHORT = { bike: 'Bike', auto: 'Auto', ace: 'Tata Ace', pickup: 'Pickup', big: 'Tata 407' };
+// short vehicle name for the narrow list; rides and any other type keep their full name
+const vShort = (id) => { const t = S.vtypes[id] || ''; return /\(|tata 407/i.test(t) ? VSHORT[vehKind(t)] : t; };
+const liveState = (id) => (S.ld.data.busy.has(id) ? 'trip' : S.ld.data.drivers.some((l) => l.driver_id === id) ? 'free' : 'off');
+const seenTxt = (l, st) => (st !== 'off' && weakSignal(l) ? `<span class="nosig">No signal · ${ago(l.recorded_at)}</span>` : (st === 'off' ? 'Last seen ' : '') + ago(l.recorded_at));
+
+function liveSide() {
+  const R = liveRows(), { active } = S.ld.data, F = S.ld;
+  $('#ldkpi').innerHTML = [['active', 'All active'], ['free', 'Free'], ['trip', 'On trip'], ['offline', 'Offline']]
+    .map(([k, l]) => `<button class="ldk ${k} ${F.f === k ? 'on' : ''}" data-f="${k}" aria-pressed="${F.f === k}"><b>${R[k].length}</b><span>${l}</span></button>`).join('');
+  $('#ldtabs').innerHTML = [['drivers', 'Drivers', R[F.f].length], ['orders', 'Live orders', active.length]]
+    .map(([k, l, n]) => `<button class="tab ${F.tab === k ? 'on' : ''}" data-t="${k}">${l}<span class="c">${n}</span></button>`).join('');
+  const term = F.q.trim().toLowerCase(), hit = (...a) => !term || a.join(' ').toLowerCase().includes(term);
+  const box = $('#ldlist'), top = box.scrollTop;
+  if (F.tab === 'drivers') {
+    const rows = R[F.f].filter((l) => hit(name(l.drivers), l.drivers?.phone, mainVehicle(l.drivers)?.registration_number));
+    box.innerHTML = rows.map((l) => {
+      const v = mainVehicle(l.drivers), st = liveState(l.driver_id);
+      return `<div class="ldr ${st} ${F.sel?.id === l.driver_id ? 'on' : ''}" role="button" tabindex="0" data-d="${esc(l.driver_id)}">
+        <span class="vthumb">${VEH[vehKind(S.vtypes[v?.vehicle_type_id])]}</span>
+        <div class="tx"><b>${esc(name(l.drivers))}</b><small>${esc((v?.registration_number || 'No vehicle').toUpperCase())}${v ? ' · ' + esc(vShort(v.vehicle_type_id)) : ''}</small></div>
+        <div class="rt">${chip(...LD_ST[st])}<small>${seenTxt(l, st)}</small></div></div>`;
+    }).join('') || empty('drivers', term ? 'No driver matches this search' : { active: 'No drivers online right now.<br>Tap Offline to see where they were last.', free: 'No free drivers right now', trip: 'No driver is on a trip right now', offline: 'No offline drivers seen in the last 7 days' }[F.f]);
+  } else {
+    const rows = [...active].sort((a, b) => (b.status === 'pending') - (a.status === 'pending')).filter((o) => hit(shortId(o.id), name(o.customers), o.driver_name, o.pickup_address, o.dropoff_address));
+    box.innerHTML = rows.map((o) => {
+      const w = o.status === 'pending' ? waitMin(o) : null;
+      return `<div class="ldo ${F.sel?.id === o.id ? 'on' : ''}" role="button" tabindex="0" data-o="${esc(o.id)}">
         <div class="hd"><b class="mono">#${shortId(o.id)}</b>${chip(o.status)}<span class="grow"></span><b>${rupees(o.estimated_fare)}</b></div>
         <div class="route small"><div class="p">${esc(o.pickup_address)}</div><div class="d">${esc(o.dropoff_address)}</div></div>
-        <div class="small muted" style="margin-top:8px">${esc(S.vtypes[o.vehicle_type_id] || '')} · ${esc(name(o.customers))}${o.driver_name ? ' · 🚚 ' + esc(o.driver_name) : ''}${wait != null ? ` · <b style="color:${wait >= 3 ? 'var(--red2)' : 'var(--amber)'}">waiting ${wait} min</b>` : ''}</div>
-        ${o.status === 'pending' ? `<button class="btn sm primary" style="margin-top:10px" data-assign="${o.id}">${ico('drivers', 14)} Assign driver</button>` : ''}
-      </div>`;
-    }).join('') : `<div class="empty"><div class="e">😌</div>No live orders right now</div>`}`;
-  $$('.fo', el).forEach((f) => (f.onclick = () => openOrder(f.dataset.o)));
-  $$('[data-assign]', el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); assignDriver(b.dataset.assign); }));
+        <div class="small muted ft"><span>${esc(vShort(o.vehicle_type_id))} · ${esc(o.driver_name || name(o.customers))}</span>${w != null ? `<b class="${w >= 3 ? 'late' : 'wait'}">Waiting ${w} min</b>` : ''}</div>
+        ${w != null ? `<button class="btn sm good" data-assign="${esc(o.id)}">${ico('drivers', 14)} Assign driver</button>` : ''}</div>`;
+    }).join('') || empty('orders', term ? 'No order matches this search' : 'No live orders right now');
+  }
+  box.scrollTop = top;
+}
+
+// The card over the map for the picked driver or order.
+function liveCard() {
+  const el = $('#ldcard'), { data, sel } = S.ld;
+  const l = sel?.kind === 'driver' && [...data.drivers, ...data.rest].find((x) => x.driver_id === sel.id);
+  const o = sel && (sel.kind === 'order' ? data.active.find((x) => x.id === sel.id) : data.active.find((x) => x.driver_id === sel.id));
+  if (!l && !(sel?.kind === 'order' && o)) { S.ld.sel = null; S.ld.follow = false; el.classList.remove('on'); return; }
+  const trip = o ? `<div class="route"><div class="p">${esc(o.pickup_address)}</div><div class="d">${esc(o.dropoff_address)}</div></div>` : '';
+  if (l) {
+    const v = mainVehicle(l.drivers), st = liveState(l.driver_id), ph = l.drivers?.phone;
+    el.innerHTML = `<div class="hd ${st}"><span class="vthumb">${VEH[vehKind(S.vtypes[v?.vehicle_type_id])]}</span>
+      <div class="tx"><b>${esc(name(l.drivers))}</b><small>${num(l.drivers?.rating) ? `<span class="star">★</span> ${num(l.drivers.rating).toFixed(1)} · ` : ''}${esc(S.vtypes[v?.vehicle_type_id] || 'No vehicle')}</small></div><button class="x" data-a="close" aria-label="Close">×</button></div>
+      <div class="meta">${v ? `<span class="plate">${esc((v.registration_number || '').toUpperCase())}</span>` : ''}${chip(...LD_ST[st])}<small>${seenTxt(l, st)}</small></div>
+      ${o ? `<div class="tripbox"><div class="small"><b class="mono">#${shortId(o.id)}</b> <span class="muted">${esc(STATUS[o.status])} · ${rupees(o.estimated_fare)}</span></div>${trip}</div>` : ''}
+      <div class="acts">${ph ? `<a class="btn sm good" href="tel:${esc(ph)}">Call</a>` : ''}${st !== 'off' ? `<button class="btn sm ${S.ld.follow ? 'sel' : ''}" data-a="follow" aria-pressed="${S.ld.follow}">${S.ld.follow ? 'Following' : 'Follow'}</button>` : ''}<button class="btn sm" data-a="driver">Profile</button>${o ? '<button class="btn sm" data-a="order">Order</button>' : ''}</div>`;
+  } else {
+    const free = o.status === 'pending' && o.pickup_lat != null ? data.drivers.filter((d) => !data.busy.has(d.driver_id) && vehKind(S.vtypes[mainVehicle(d.drivers)?.vehicle_type_id]) === vehKind(S.vtypes[o.vehicle_type_id]))
+      .map((d) => ({ d, km: L.latLng(num(d.latitude), num(d.longitude)).distanceTo([num(o.pickup_lat), num(o.pickup_lng)]) / 1000 })).sort((a, b) => a.km - b.km).slice(0, 3) : null;
+    el.innerHTML = `<div class="hd"><div class="tx"><b class="mono">#${shortId(o.id)}</b><small>${esc(S.vtypes[o.vehicle_type_id] || '')} · ${rupees(o.estimated_fare)} · ${esc(name(o.customers))}</small></div><button class="x" data-a="close" aria-label="Close">×</button></div>
+      <div class="meta">${chip(o.status)}<small>${o.status === 'pending' ? `Waiting ${waitMin(o)} min` : esc(o.driver_name || '')}</small></div><div class="tripbox">${trip}</div>
+      ${free ? `<div class="near"><small>Nearest free drivers for this vehicle</small>${free.map(({ d, km }) => `<button data-near="${esc(d.driver_id)}"><span>${esc(name(d.drivers))}</span><b>${km.toFixed(1)} km</b></button>`).join('') || '<span class="small muted">None online right now</span>'}</div>` : ''}
+      <div class="acts">${o.status === 'pending' ? '<button class="btn sm good" data-a="assign">Assign driver</button>' : ''}<button class="btn sm" data-a="order">Order details</button></div>`;
+  }
+  el.classList.add('on');
+}
+function livePaint() {
+  const F = S.ld, rows = [...liveRows()[F.f]];
+  // a picked driver stays on the map even when the filter would hide them
+  if (F.sel?.kind === 'driver' && !rows.some((l) => l.driver_id === F.sel.id)) { const l = [...F.data.drivers, ...F.data.rest].find((x) => x.driver_id === F.sel.id); if (l) rows.push(l); }
+  // orders follow the filter too, the picked one always stays
+  const active = F.data.active.filter((o) => F.f === 'active' || (F.f === 'free' && o.status === 'pending') || (F.f === 'trip' && o.status !== 'pending') || (F.sel && (F.sel.id === o.id || F.sel.id === o.driver_id)));
+  const r = paintMap(S.lmap, { ...F.data, active }, S.llayer, { rows, sel: F.sel, onDriver: (id) => livePick('driver', id), onOrder: (id) => livePick('order', id) });
+  S.llayer = r.layer;
+  return r.pts;
+}
+function liveFit(pts, maxZoom = 14) {
+  if (!pts.length) return S.lmap.setView(CHENNAI, 11);
+  // keep the points clear of the card: it sits on the left on a computer, at the bottom on a phone
+  const card = $('#ldcard'), on = card.classList.contains('on'), phone = innerWidth <= 900;
+  S.lmap.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [on && !phone ? 330 : 40, 70], paddingBottomRight: [phone ? 40 : 70, on && phone ? card.offsetHeight + 40 : 60], maxZoom });
+}
+function livePick(kind, id) {
+  S.ld.sel = id ? { kind, id } : null;
+  S.ld.follow = false;
+  liveCard();
+  liveSide();
+  livePaint();
+  if (!S.ld.sel) return;
+  $('.ldr.on, .ldo.on')?.scrollIntoView({ block: 'nearest' });
+  const { data } = S.ld, pts = [];
+  const o = data.active.find((x) => x.id === id || x.driver_id === id), d = [...data.drivers, ...data.rest].find((x) => x.driver_id === (kind === 'driver' ? id : o?.driver_id));
+  if (d) pts.push([num(d.latitude), num(d.longitude)]);
+  if (o?.pickup_lat != null) pts.push([num(o.pickup_lat), num(o.pickup_lng)]);
+  if (o?.dropoff_lat != null) pts.push([num(o.dropoff_lat), num(o.dropoff_lng)]);
+  if (pts.length) liveFit(pts, 15);
+}
+const liveSoon = debounce(() => { if (S.route === 'live' && $('#ldlist')) { liveSide(); liveCard(); } }, 400);
+const styleBtns = () => ['light', 'dark', ...(googleOk() ? ['satellite'] : [])].map((k) => `<button class="${mapStyle() === k ? 'on' : ''}" data-style="${k}" aria-pressed="${mapStyle() === k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('');
+
+PAGES.live = async (el, quiet) => {
+  const fresh = !quiet || !$('#lmap');
+  if (fresh) {
+    el.innerHTML = `<div class="ld" id="ld">
+      <aside class="ldside"><div class="ldkpi" id="ldkpi"></div><div class="tabs" id="ldtabs"></div>${searchBox('ldq', 'Name, phone, vehicle, order', S.ld.q)}<div class="ldlist" id="ldlist"><div class="skeleton" style="height:64px"></div><div class="skeleton" style="height:64px"></div></div></aside>
+      <div class="ldmap"><div class="mapbox" id="lmap"></div>
+        <div class="ldlegend"><span class="free">Free</span><span class="trip">On trip</span><span class="off">Offline</span><span class="pick">Pickup</span><span class="drop">Drop</span></div>
+        <div class="ldtools"><div class="ldseg" id="ldstyle">${styleBtns()}</div><button class="ldbtn" id="ldfit" title="Show everyone" aria-label="Show everyone">${ico('fit', 17)}</button><button class="ldbtn" id="ldfull" title="Full screen" aria-label="Full screen">${ico('full', 17)}</button></div>
+        <div class="ldcard" id="ldcard"></div></div></div>`;
+    S.lmap = makeMap($('#lmap'), 11);
+    S.llayer = null;
+    const box = $('#ld');
+    $('#ldq').oninput = (e) => { S.ld.q = e.target.value; if (S.ld.data) liveSide(); };
+    $('#ldstyle').onclick = (e) => {
+      const k = e.target.dataset.style;
+      if (!k) return;
+      try { localStorage.setItem('jurto_map_style', k); } catch (_) {}
+      setBase(S.lmap);
+      $('#ldstyle').innerHTML = styleBtns();
+    };
+    $('#ldfit').onclick = () => { if (S.ld.data) { S.ld.follow = false; liveCard(); liveFit(livePaint()); } };
+    // The whole page goes full screen, not only the map, so the driver and order drawers still open on top.
+    const big = (on) => box.classList.toggle('big', on);
+    const onFs = () => { if (!document.fullscreenElement) big(false); };
+    $('#ldfull').onclick = () => {
+      const on = !box.classList.contains('big');
+      big(on);
+      if (on) document.documentElement.requestFullscreen?.().catch(() => {});
+      else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    };
+    document.addEventListener('fullscreenchange', onFs);
+    S.cleanup.push(() => { document.removeEventListener('fullscreenchange', onFs); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); });
+    box.onclick = (e) => {
+      if (!S.ld.data) return;
+      const t = e.target.closest('[data-assign],[data-near],[data-a],[data-f],[data-t],[data-d],[data-o]');
+      if (!t) return;
+      const D = t.dataset, sel = S.ld.sel;
+      if (D.assign) return assignDriver(D.assign);
+      if (D.near) return livePick('driver', D.near);
+      if (D.f) { S.ld.f = D.f; S.ld.tab = 'drivers'; liveSide(); return liveFit(livePaint()); }
+      if (D.t) { S.ld.tab = D.t; return liveSide(); }
+      if (D.d) return livePick('driver', D.d);
+      if (D.o) return livePick('order', D.o);
+      if (D.a === 'close') return livePick(null, null);
+      if (!sel) return;
+      const o = S.ld.data.active.find((x) => x.id === sel.id || x.driver_id === sel.id);
+      if (D.a === 'driver') return openDriver(sel.id);
+      if (D.a === 'order' && o) return openOrder(o.id);
+      if (D.a === 'assign' && o) return assignDriver(o.id);
+      if (D.a === 'follow') {
+        S.ld.follow = !S.ld.follow;
+        const p = S.lmap._drv?.get(sel.id)?.mk.getLatLng();
+        if (S.ld.follow && p) S.lmap.setView(p, Math.max(15, S.lmap.getZoom()));
+        liveCard();
+      }
+    };
+    box.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.ldr,.ldo')) { e.preventDefault(); e.target.click(); } };
+  }
+  const data = await liveData();
+  if (S.route !== 'live' || !$('#ldlist')) return; // left the page while loading
+  S.ld.data = data;
+  const n = liveRows();
+  $('#psub').textContent = `${n.active.length} drivers active · ${n.trip.length} on a trip · ${data.active.length} live orders`;
+  liveCard();
+  liveSide();
+  const pts = livePaint();
+  if (fresh) liveFit(pts);
 };
 
 /* ---------- orders ---------- */
@@ -755,9 +1000,9 @@ async function openOrder(id) {
       </div><div class="small dim" style="margin-top:8px">ID ${esc(o.id)}</div></div>`;
     const m = makeMap($('#omap'), 12);
     const pts = [];
-    if (o.pickup_lat != null) { const p = [num(o.pickup_lat), num(o.pickup_lng)]; pts.push(p); L.marker(p, { icon: L.divIcon({ className: '', html: '<div class="pin pick">P</div>', iconSize: [22, 22], iconAnchor: [11, 22] }) }).addTo(m); }
+    if (o.pickup_lat != null) { const p = [num(o.pickup_lat), num(o.pickup_lng)]; pts.push(p); L.marker(p, { icon: stopIcon('pick') }).addTo(m); }
     for (const s of stops) if (s.lat != null) pts.push([num(s.lat), num(s.lng)]);
-    if (o.dropoff_lat != null) { const d = [num(o.dropoff_lat), num(o.dropoff_lng)]; pts.push(d); L.marker(d, { icon: L.divIcon({ className: '', html: '<div class="pin drop">D</div>', iconSize: [20, 20], iconAnchor: [10, 10] }) }).addTo(m); }
+    if (o.dropoff_lat != null) { const d = [num(o.dropoff_lat), num(o.dropoff_lng)]; pts.push(d); L.marker(d, { icon: stopIcon('drop') }).addTo(m); }
     if (pts.length > 1) { L.polyline(pts, { color: '#60A5FA', weight: 3, opacity: .7 }).addTo(m); m.fitBounds(L.latLngBounds(pts).pad(0.3)); }
     setTimeout(() => m.invalidateSize(), 300);
     if (o.customers) $('#ocust').onclick = () => openCustomer(o.customers.id);
