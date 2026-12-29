@@ -389,21 +389,21 @@ function startSosLive() {
 // Google Maps (website key, locked to this site) drawn inside Leaflet through GoogleMutant, so the vehicles,
 // pins and route lines stay the same. If Google refuses the key, the maps fall back to OpenStreetMap.
 const GMAP_LIGHT = [
-  { elementType: 'geometry', stylers: [{ color: '#EDF2FF' }] },
+  { elementType: 'geometry', stylers: [{ color: '#F1F4F9' }] },
   { elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
   { elementType: 'labels.text.fill', stylers: [{ color: '#4A5A8C' }] },
   { elementType: 'labels.text.stroke', stylers: [{ color: '#FFFFFF' }] },
   { featureType: 'administrative', elementType: 'geometry', stylers: [{ color: '#BECBF0' }] },
   { featureType: 'administrative.land_parcel', stylers: [{ visibility: 'off' }] },
   { featureType: 'poi', stylers: [{ visibility: 'off' }] },
-  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ visibility: 'on' }, { color: '#BFEBCF' }] },
+  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ visibility: 'on' }, { color: '#D3EEDB' }] },
   { featureType: 'road', elementType: 'geometry.fill', stylers: [{ color: '#FFFFFF' }] },
-  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#D5DFF8' }] },
-  { featureType: 'road.arterial', elementType: 'geometry.stroke', stylers: [{ color: '#C3D1F4' }] },
-  { featureType: 'road.highway', elementType: 'geometry.fill', stylers: [{ color: '#FFE1A1' }] },
-  { featureType: 'road.highway', elementType: 'geometry.stroke', stylers: [{ color: '#F2C15E' }] },
+  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#DFE5F0' }] },
+  { featureType: 'road.arterial', elementType: 'geometry.stroke', stylers: [{ color: '#CFD8E8' }] },
+  { featureType: 'road.highway', elementType: 'geometry.fill', stylers: [{ color: '#FFFFFF' }] },
+  { featureType: 'road.highway', elementType: 'geometry.stroke', stylers: [{ color: '#B9C6DD' }] },
   { featureType: 'transit', stylers: [{ visibility: 'off' }] },
-  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#A5D3FF' }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#B9DCF7' }] },
 ];
 const GMAP_DARK = [
   { elementType: 'geometry', stylers: [{ color: '#171C46' }] },
@@ -457,54 +457,44 @@ function makeMap(el, zoom = 11) {
   return m;
 }
 
-// Vehicles seen from above, pointing up. The load area takes the status colour (--st), so a driver's state
-// can be read without a legend. Drawn here, no image files.
-const GLASS = '#1B2A4A', BODY = '#FFFFFF', EDGE = '#33415C';
-function truckSvg(w, h, cab, open) {
-  const x = (40 - w) / 2, r = x + w, top = cab + 3;
-  const load = open
-    ? `<rect x="${x}" y="${top}" width="${w}" height="${h - top - 2}" rx="2.5" fill="${BODY}" stroke="${EDGE}"/><rect x="${x + 2.5}" y="${top + 2.5}" width="${w - 5}" height="${h - top - 7}" rx="1.5" fill="var(--st)"/>`
-    : `<rect x="${x}" y="${top}" width="${w}" height="${h - top - 2}" rx="2.5" fill="var(--st)" stroke="${EDGE}"/><rect x="${x + 2}" y="${top + 2}" width="${w - 4}" height="${h - top - 6}" rx="1.5" fill="#fff" opacity=".16"/>`;
-  let ribs = '';
-  for (let y = top + 8; y < h - 7; y += 7) ribs += `<path d="M${x + 3.5} ${y}H${r - 3.5}" stroke="#fff" stroke-opacity=".45"/>`;
-  return `<svg viewBox="0 0 40 ${h}" height="${h}" width="40"><path d="M${x + 5} ${cab - 2}h${w - 10}v8h-${w - 10}z" fill="${EDGE}"/>${load}${ribs}
-    <path d="M${x - 2.5} 9h3M${r - .5} 9h3" stroke="${EDGE}" stroke-width="2.4" stroke-linecap="round"/>
-    <path d="M${x} 7q0-5.5 6-5.5h${w - 12}q6 0 6 5.5v${cab - 8}q0 2-2 2h-${w - 4}q-2 0-2-2z" fill="${BODY}" stroke="${EDGE}"/>
-    <path d="M${x + 2.5} 11q${w / 2 - 2.5}-5 ${w - 5} 0l-1.6 4.5h-${w - 8.2}z" fill="${GLASS}"/><path d="M${x + 2} 4.5l3-1.4M${r - 2} 4.5l-3-1.4" stroke="#FBBF24" stroke-width="1.8" stroke-linecap="round"/></svg>`;
-}
-const VEH = {
-  bike: `<svg viewBox="0 0 40 44" height="44" width="40"><path d="M20 3v8M20 32v9" stroke="${EDGE}" stroke-width="5" stroke-linecap="round"/><path d="M10.5 12.5q9.5-4 19 0" fill="none" stroke="${EDGE}" stroke-width="2.6" stroke-linecap="round"/><path d="M12 14l3 8M28 14l-3 8" stroke="#8FA0BF" stroke-width="3.4" stroke-linecap="round"/><ellipse cx="20" cy="22" rx="7.5" ry="5" fill="#8FA0BF" stroke="${EDGE}"/><circle cx="20" cy="19" r="5" fill="${BODY}" stroke="${EDGE}"/><path d="M16.4 17.4q3.6-3.4 7.2 0" fill="none" stroke="${GLASS}" stroke-width="2.4" stroke-linecap="round"/><rect x="11" y="26" width="18" height="13" rx="2.5" fill="var(--st)" stroke="${EDGE}"/><path d="M20 27v11" stroke="#fff" stroke-opacity=".5" stroke-width="2"/></svg>`,
-  auto: `<svg viewBox="0 0 40 46" height="46" width="40"><rect x="18" y="1" width="4" height="8" rx="2" fill="${EDGE}"/><path d="M9.500 21q1.500-16 10.500-16t10.500 16z" fill="${BODY}" stroke="${EDGE}"/><path d="M12.500 17q1.500-7.500 7.500-7.500t7.500 7.500z" fill="${GLASS}"/><path d="M6.500 28v9M33.500 28v9" stroke="${EDGE}" stroke-width="4" stroke-linecap="round"/><rect x="8" y="19" width="24" height="25" rx="4" fill="var(--st)" stroke="${EDGE}"/><rect x="10.500" y="21.500" width="19" height="6" rx="2" fill="#fff" opacity=".85"/><path d="M12 33h16M12 38h16" stroke="#fff" stroke-opacity=".45"/></svg>`,
-  ace: truckSvg(21, 50, 17, false),
-  pickup: truckSvg(22, 56, 20, true),
-  big: truckSvg(25, 66, 18, false),
+// Vehicles are pictures of the JURTO 3D models (veh/*.webp): 24 directions across, and one row each for
+// free (green), on a trip (blue) and offline (grey).
+const HEAD0 = 115; // the way a vehicle faces until it has moved
+const VDIRS = 24, VROW = { free: 0, trip: 1, off: 2 };
+const vehBg = (kind, st, deg) => {
+  const i = ((Math.round((deg || 0) / 360 * VDIRS) % VDIRS) + VDIRS) % VDIRS;
+  return `background-image:url(veh/${kind}.webp);background-position:${(i / (VDIRS - 1) * 100).toFixed(3)}% ${VROW[st] * 50}%`;
 };
+const vehPic = (kind, st) => `<i class="v3" style="${vehBg(kind, st, HEAD0)}"></i>`;
 function vehKind(type) {
   const t = String(type || '').toLowerCase();
   return /bike|2-?wheel/.test(t) ? 'bike' : /auto|3-?wheel/.test(t) ? 'auto' : /407/.test(t) ? 'big' : /pickup/.test(t) ? 'pickup' : 'ace';
 }
 const mainVehicle = (d) => (d?.vehicles || []).find((v) => v.is_active) || (d?.vehicles || [])[0];
-const vehIcon = (kind, st, deg, weak) => L.divIcon({ className: '', iconSize: [56, 56], iconAnchor: [28, 28], html: `<div class="mk ${st}${weak ? ' weak' : ''}"><i class="halo"></i><i class="dot"></i><div class="veh" style="transform:rotate(${deg}deg)">${VEH[kind]}</div></div>` });
+const vehIcon = (kind, st, deg, weak, who) => L.divIcon({ className: '', iconSize: [84, 84], iconAnchor: [42, 42], html: `<div class="mk ${st}${weak ? ' weak' : ''}"><i class="ring"></i><i class="ring"></i><i class="ring"></i><i class="halo"></i><i class="dot"></i><i class="v3 veh" data-k="${kind}" data-s="${st}" style="${vehBg(kind, st, deg)}"></i><span class="tag">${esc(who)}</span></div>` });
 // green = pickup, red = drop
 const stopIcon = (kind, tag = '') => L.divIcon({ className: '', iconSize: [26, 34], iconAnchor: [13, 33], html: `<div class="stop ${kind}">${tag ? `<b>${esc(tag)}</b>` : ''}<svg viewBox="0 0 26 34" width="26" height="34"><path d="M13 33C13 33 24.500 20.800 24.500 12.500a11.500 11.500 0 1 0-23 0C1.500 20.800 13 33 13 33z" fill="currentColor" stroke="#fff" stroke-width="1.500"/>${kind === 'pick' ? '<circle cx="13" cy="12.500" r="4.200" fill="#fff"/>' : '<rect x="9" y="8.500" width="8" height="8" rx="1.300" fill="#fff"/>'}</svg></div>` });
 
 const SEEN_DAYS = 7;
-// drivers = online with a position from the last 15 minutes. rest = everyone else seen in the last 7 days.
+// drivers = everyone who is online and has been seen in the last 7 days; `stale` when the position is older than
+// 15 minutes. rest = the others seen in the last 7 days. nowhere = online but never sent a location.
 async function liveData() {
   const since = new Date(Date.now() - SEEN_DAYS * 864e5).toISOString();
-  const [locs, active] = await Promise.all([
+  const [locs, active, on] = await Promise.all([
     q(sb.from('driver_locations').select('driver_id,latitude,longitude,is_online,recorded_at,drivers(first_name,last_name,phone,is_online,rating,vehicles(registration_number,vehicle_type_id,is_active))').gte('recorded_at', since).order('recorded_at', { ascending: false }).limit(3000)),
     q(sb.from('orders').select('id,status,created_at,accepted_at,arrived_at,started_at,pickup_lat,pickup_lng,dropoff_lat,dropoff_lng,pickup_address,dropoff_address,estimated_fare,payment_method,vehicle_type_id,driver_id,driver_name,customers(first_name,last_name,phone)').in('status', ['pending', 'accepted', 'in_transit']).order('created_at', { ascending: false }).limit(200)),
+    q(sb.from('drivers').select('id,first_name,last_name,phone').eq('is_online', true).eq('is_active', true).limit(1000)),
   ]);
   const seen = new Set();
   const drivers = [], rest = [];
   for (const l of locs) {
     if (seen.has(l.driver_id) || l.latitude == null) continue;
     seen.add(l.driver_id);
-    (l.is_online && l.drivers?.is_online && Date.now() - new Date(l.recorded_at) < 15 * 60000 ? drivers : rest).push(l);
+    l.stale = Date.now() - new Date(l.recorded_at) > 15 * 60000;
+    (l.drivers?.is_online && (l.is_online || !l.stale) ? drivers : rest).push(l);
   }
   const busy = new Set(active.filter((o) => o.driver_id).map((o) => o.driver_id));
-  return { drivers, rest, active, busy };
+  return { drivers, rest, active, busy, nowhere: on.filter((d) => !seen.has(d.id)) };
 }
 
 // Driver trails are built from the positions seen while the console is open (the app keeps one row per
@@ -521,7 +511,7 @@ function trailPush(id, p) {
   const last = t[t.length - 1];
   if (!last || L.latLng(last).distanceTo(p) > 8) {
     if (last) {
-      const h = S.heads.get(id) || 0;
+      const h = S.heads.get(id) ?? HEAD0;
       S.heads.set(id, h + ((bearing(last, p) - h) % 360 + 540) % 360 - 180); // turn the short way round
     }
     t.push(p);
@@ -530,15 +520,27 @@ function trailPush(id, p) {
   S.trails.set(id, t);
   return t;
 }
-const turn = (mk, id) => { const v = mk.getElement()?.querySelector('.veh'); if (v) v.style.transform = `rotate(${S.heads.get(id) || 0}deg)`; };
-function glide(mk, to, ms = 1600) {
+// Turn a vehicle to its direction of travel, a few steps at a time.
+function turn(mk, id) {
+  const v = mk.getElement()?.querySelector('.veh'), to = S.heads.get(id) ?? HEAD0;
+  if (!v) return;
+  clearInterval(mk._turn);
+  let at = mk._deg ?? to;
+  const show = () => { mk._deg = at; v.style.cssText = vehBg(v.dataset.k, v.dataset.s, at); };
+  if (Math.abs(to - at) < 8) { at = to; return show(); }
+  mk._turn = setInterval(() => { at += Math.sign(to - at) * Math.min(15, Math.abs(to - at)); show(); if (at === to) clearInterval(mk._turn); }, 45);
+}
+// The app reports every few seconds, so each glide lasts about as long as the last gap: the vehicle keeps
+// moving instead of jumping and stopping.
+function glide(mk, to) {
   const from = mk.getLatLng();
   if (Math.abs(from.lat - to[0]) + Math.abs(from.lng - to[1]) < 1e-7) return;
   cancelAnimationFrame(mk._anim);
-  const t0 = performance.now();
+  const t0 = performance.now(), ms = Math.min(7000, Math.max(900, t0 - (mk._last || t0 - 1500)) * 1.05);
+  mk._last = t0;
   const step = (now) => {
-    const k = Math.min(1, (now - t0) / ms), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-    mk.setLatLng([from.lat + (to[0] - from.lat) * e, from.lng + (to[1] - from.lng) * e]);
+    const k = Math.min(1, (now - t0) / ms), at = [from.lat + (to[0] - from.lat) * k, from.lng + (to[1] - from.lng) * k];
+    mk.setLatLng(at);
     if (k < 1) mk._anim = requestAnimationFrame(step);
   };
   mk._anim = requestAnimationFrame(step);
@@ -567,10 +569,24 @@ function moveDriver(r) {
   if (!known || change) refreshSoon();
 }
 
+// A gentle curve between two points: it shows where a vehicle is headed, it is not the road route.
+function arc(a, b) {
+  const p = L.latLng(a), z = L.latLng(b), dy = z.lat - p.lat, dx = z.lng - p.lng, out = [];
+  const c = [p.lat + dy / 2 + Math.abs(dx) * .16, p.lng + dx / 2 + dy * .1];
+  for (let i = 0; i <= 28; i++) { const t = i / 28, u = 1 - t; out.push([u * u * p.lat + 2 * u * t * c[0] + t * t * z.lat, u * u * p.lng + 2 * u * t * c[1] + t * t * z.lng]); }
+  return out;
+}
 const LINE = { free: '#059669', trip: '#4F46E5', off: '#8795C9', wait: '#F59E0B' };
 // A driver whose phone has not reported for 3 minutes (the app reports every minute) has lost signal.
 const weakSignal = (l) => Date.now() - new Date(l.recorded_at) > 3 * 60000;
 const waitMin = (o) => Math.max(0, Math.floor((Date.now() - new Date(o.created_at)) / 60000));
+// A partner coming online lands on the map with a burst of rings. On first load they land one after another.
+function arrive(mk, wait) {
+  const el = mk.getElement()?.firstElementChild;
+  if (!el) return;
+  el.classList.add('hid');
+  setTimeout(() => { el.classList.remove('hid'); el.classList.add('arrive'); setTimeout(() => el.classList.remove('arrive'), 2200); }, wait);
+}
 // opt: rows = drivers to show (default: online), sel = { kind, id } drawn on top, onDriver / onOrder = clicks
 function paintMap(m, { drivers, active, busy }, layer, opt = {}) {
   if (layer) layer.clearLayers(); else layer = L.layerGroup().addTo(m);
@@ -586,10 +602,12 @@ function paintMap(m, { drivers, active, busy }, layer, opt = {}) {
     if (!d) continue;
     pts.push(d);
     if (!wait || on) L.marker(d, { icon: stopIcon('drop'), zIndexOffset: z, title: 'Drop #' + shortId(o.id) }).on('click', click).addTo(layer);
-    if (!wait || on) L.polyline([p, d], { color: wait ? LINE.wait : LINE.trip, weight: on ? 4 : 2, opacity: on ? .85 : .3, dashArray: on ? '1 9' : '2 7', lineCap: 'round', interactive: false }).addTo(layer);
+    if (!wait || on) L.polyline(arc(p, d), { color: wait ? LINE.wait : LINE.trip, weight: on ? 4 : 2, opacity: on ? .5 : .25, dashArray: '2 8', lineCap: 'round', interactive: false }).addTo(layer);
     if (o.driver_id) legs.set(o.driver_id, { to: o.status === 'in_transit' ? d : p, on });
   }
   if (!m._drv) { m._drv = new Map(); m._dl = L.layerGroup().addTo(m); }
+  const first = !m._drv.size;
+  let n = 0;
   const keep = new Set(), online = new Set(drivers.map((l) => l.driver_id));
   for (const l of rows) {
     const id = l.driver_id, p = [num(l.latitude), num(l.longitude)];
@@ -602,24 +620,28 @@ function paintMap(m, { drivers, active, busy }, layer, opt = {}) {
     let dv = m._drv.get(id);
     if (!dv) {
       const tr = L.polyline(trail, { weight: 4, opacity: .35, lineCap: 'round', interactive: false }).addTo(m._dl);
-      const mk = L.marker(p, { icon: vehIcon(kind, st, S.heads.get(id) || 0, weak), zIndexOffset: 500, alt: name(l.drivers) }).on('click', () => (opt.onDriver || openDriver)(id)).addTo(m._dl);
-      mk.on('move', () => { if (dv.leg) dv.leg.setLatLngs([mk.getLatLng(), dv.to]); });
-      mk.bindTooltip(esc(name(l.drivers)), { direction: 'bottom', offset: [0, 22], className: 'mk-tip' });
+      const mk = L.marker(p, { icon: vehIcon(kind, st, S.heads.get(id) ?? HEAD0, weak, l.drivers?.first_name || 'Partner'), zIndexOffset: 500, alt: name(l.drivers) }).on('click', () => (opt.onDriver || openDriver)(id)).addTo(m._dl);
+      mk.on('move', () => { if (dv.leg) { const a = arc(mk.getLatLng(), dv.to); dv.leg.setLatLngs(a); dv.flow.setLatLngs(a); } });
       dv = { mk, tr, key };
       m._drv.set(id, dv);
+      if (st !== 'off') arrive(mk, first ? 250 + 260 * n++ : 0);
     } else {
-      if (dv.key !== key) { dv.mk.setIcon(vehIcon(kind, st, S.heads.get(id) || 0, weak)); dv.key = key; }
+      if (dv.key !== key) { dv.mk.setIcon(vehIcon(kind, st, S.heads.get(id) ?? HEAD0, weak, l.drivers?.first_name || 'Partner')); if (st === 'free' && dv.st === 'off') arrive(dv.mk, 0); }
       turn(dv.mk, id);
       glide(dv.mk, p);
       dv.tr.setLatLngs(trail);
     }
+    dv.key = key;
+    dv.st = st;
     dv.tr.setStyle({ color: LINE[st] });
     dv.mk.setZIndexOffset(on ? 900 : 500);
     dv.mk.getElement()?.firstElementChild?.classList.toggle('on', !!on);
     // driver to the next stop
     const leg = legs.get(id);
     dv.to = leg?.to;
-    dv.leg = leg ? L.polyline([dv.mk.getLatLng(), leg.to], { color: LINE.trip, weight: leg.on ? 5 : 3, opacity: leg.on ? .9 : .45, lineCap: 'round', interactive: false }).addTo(layer) : null;
+    const curve = leg && arc(dv.mk.getLatLng(), leg.to);
+    dv.leg = leg ? L.polyline(curve, { color: LINE.trip, weight: leg.on ? 6 : 4, opacity: leg.on ? .95 : .6, lineCap: 'round', interactive: false }).addTo(layer) : null;
+    dv.flow = leg ? L.polyline(curve, { className: 'flow', color: '#fff', weight: 2, opacity: .9, dashArray: '6 14', lineCap: 'round', interactive: false }).addTo(layer) : null;
   }
   for (const [id, dv] of m._drv) if (!keep.has(id)) { cancelAnimationFrame(dv.mk._anim); m._dl.removeLayer(dv.mk); m._dl.removeLayer(dv.tr); m._drv.delete(id); }
   return { layer, pts };
@@ -910,13 +932,14 @@ function liveSide() {
   const box = $('#ldlist'), top = box.scrollTop;
   if (F.tab === 'drivers') {
     const rows = R[F.f].filter((l) => hit(name(l.drivers), l.drivers?.phone, mainVehicle(l.drivers)?.registration_number));
-    box.innerHTML = rows.map((l) => {
+    const lost = S.ld.data.nowhere || [];
+    box.innerHTML = (lost.length && F.f !== 'offline' ? `<div class="ldlost"><b>${lost.length} online, but no location</b><small>${esc(lost.map(name).join(', '))}. Ask them to turn on location on the phone.</small></div>` : '') + (rows.map((l) => {
       const v = mainVehicle(l.drivers), st = liveState(l.driver_id);
       return `<div class="ldr ${st} ${F.sel?.id === l.driver_id ? 'on' : ''}" role="button" tabindex="0" data-d="${esc(l.driver_id)}">
-        <span class="vthumb">${VEH[vehKind(S.vtypes[v?.vehicle_type_id])]}</span>
+        <span class="vthumb">${vehPic(vehKind(S.vtypes[v?.vehicle_type_id]), st)}</span>
         <div class="tx"><b>${esc(name(l.drivers))}</b><small>${esc((v?.registration_number || 'No vehicle').toUpperCase())}${v ? ' · ' + esc(vShort(v.vehicle_type_id)) : ''}</small></div>
         <div class="rt">${chip(...LD_ST[st])}<small>${seenTxt(l, st)}</small></div></div>`;
-    }).join('') || empty('drivers', term ? 'No driver matches this search' : { active: 'No drivers online right now.<br>Tap Offline to see where they were last.', free: 'No free drivers right now', trip: 'No driver is on a trip right now', offline: 'No offline drivers seen in the last 7 days' }[F.f]);
+    }).join('') || empty('drivers', term ? 'No driver matches this search' : { active: 'No drivers online right now.<br>Tap Offline to see where they were last.', free: 'No free drivers right now', trip: 'No driver is on a trip right now', offline: 'No offline drivers seen in the last 7 days' }[F.f]));
   } else {
     const rows = [...active].sort((a, b) => (b.status === 'pending') - (a.status === 'pending')).filter((o) => hit(shortId(o.id), name(o.customers), o.driver_name, o.pickup_address, o.dropoff_address));
     box.innerHTML = rows.map((o) => {
@@ -940,13 +963,13 @@ function liveCard() {
   const trip = o ? `<div class="route"><div class="p">${esc(o.pickup_address)}</div><div class="d">${esc(o.dropoff_address)}</div></div>` : '';
   if (l) {
     const v = mainVehicle(l.drivers), st = liveState(l.driver_id), ph = l.drivers?.phone;
-    el.innerHTML = `<div class="hd ${st}"><span class="vthumb">${VEH[vehKind(S.vtypes[v?.vehicle_type_id])]}</span>
+    el.innerHTML = `<div class="hd ${st}"><span class="vthumb">${vehPic(vehKind(S.vtypes[v?.vehicle_type_id]), st)}</span>
       <div class="tx"><b>${esc(name(l.drivers))}</b><small>${num(l.drivers?.rating) ? `<span class="star">★</span> ${num(l.drivers.rating).toFixed(1)} · ` : ''}${esc(S.vtypes[v?.vehicle_type_id] || 'No vehicle')}</small></div><button class="x" data-a="close" aria-label="Close">×</button></div>
       <div class="meta">${v ? `<span class="plate">${esc((v.registration_number || '').toUpperCase())}</span>` : ''}${chip(...LD_ST[st])}<small>${seenTxt(l, st)}</small></div>
       ${o ? `<div class="tripbox"><div class="small"><b class="mono">#${shortId(o.id)}</b> <span class="muted">${esc(STATUS[o.status])} · ${rupees(o.estimated_fare)}</span></div>${trip}</div>` : ''}
       <div class="acts">${ph ? `<a class="btn sm good" href="tel:${esc(ph)}">Call</a>` : ''}${st !== 'off' ? `<button class="btn sm ${S.ld.follow ? 'sel' : ''}" data-a="follow" aria-pressed="${S.ld.follow}">${S.ld.follow ? 'Following' : 'Follow'}</button>` : ''}<button class="btn sm" data-a="driver">Profile</button>${o ? '<button class="btn sm" data-a="order">Order</button>' : ''}</div>`;
   } else {
-    const free = o.status === 'pending' && o.pickup_lat != null ? data.drivers.filter((d) => !data.busy.has(d.driver_id) && vehKind(S.vtypes[mainVehicle(d.drivers)?.vehicle_type_id]) === vehKind(S.vtypes[o.vehicle_type_id]))
+    const free = o.status === 'pending' && o.pickup_lat != null ? data.drivers.filter((d) => !d.stale && !data.busy.has(d.driver_id) && vehKind(S.vtypes[mainVehicle(d.drivers)?.vehicle_type_id]) === vehKind(S.vtypes[o.vehicle_type_id]))
       .map((d) => ({ d, km: L.latLng(num(d.latitude), num(d.longitude)).distanceTo([num(o.pickup_lat), num(o.pickup_lng)]) / 1000 })).sort((a, b) => a.km - b.km).slice(0, 3) : null;
     el.innerHTML = `<div class="hd"><div class="tx"><b class="mono">#${shortId(o.id)}</b><small>${esc(S.vtypes[o.vehicle_type_id] || '')} · ${rupees(o.estimated_fare)} · ${esc(name(o.customers))}</small></div><button class="x" data-a="close" aria-label="Close">×</button></div>
       <div class="meta">${chip(o.status)}<small>${o.status === 'pending' ? `Waiting ${waitMin(o)} min` : esc(o.driver_name || '')}</small></div><div class="tripbox">${trip}</div>
@@ -966,10 +989,10 @@ function livePaint() {
   return r.pts;
 }
 function liveFit(pts, maxZoom = 14) {
-  if (!pts.length) return S.lmap.setView(CHENNAI, 11);
+  if (!pts.length) return S.lmap.setView(CHENNAI, 12);
   // keep the points clear of the card: it sits on the left on a computer, at the bottom on a phone
   const card = $('#ldcard'), on = card.classList.contains('on'), phone = innerWidth <= 900;
-  S.lmap.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [on && !phone ? 330 : 40, 70], paddingBottomRight: [phone ? 40 : 70, on && phone ? card.offsetHeight + 40 : 60], maxZoom });
+  S.lmap.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [phone ? 50 : on ? 700 : 390, 90], paddingBottomRight: [phone ? 50 : 80, on && phone ? card.offsetHeight + 40 : 60], maxZoom });
 }
 function livePick(kind, id) {
   S.ld.sel = id ? { kind, id } : null;
@@ -978,13 +1001,25 @@ function livePick(kind, id) {
   liveSide();
   livePaint();
   if (!S.ld.sel) return;
-  $('.ldr.on, .ldo.on')?.scrollIntoView({ block: 'nearest' });
+  if (innerWidth > 900) $('.ldr.on, .ldo.on')?.scrollIntoView({ block: 'nearest' });
   const { data } = S.ld, pts = [];
   const o = data.active.find((x) => x.id === id || x.driver_id === id), d = [...data.drivers, ...data.rest].find((x) => x.driver_id === (kind === 'driver' ? id : o?.driver_id));
   if (d) pts.push([num(d.latitude), num(d.longitude)]);
   if (o?.pickup_lat != null) pts.push([num(o.pickup_lat), num(o.pickup_lng)]);
   if (o?.dropoff_lat != null) pts.push([num(o.dropoff_lat), num(o.dropoff_lng)]);
   if (pts.length) liveFit(pts, 15);
+}
+// "Arun is online" at the top of the map, for a few seconds. Tap it to go to that partner.
+function liveNote(l, on) {
+  const box = $('#ldnotes');
+  if (!box) return;
+  const v = mainVehicle(l.drivers), b = document.createElement('button');
+  b.className = 'ldnote ' + (on ? 'free' : 'off');
+  b.dataset.d = l.driver_id;
+  b.innerHTML = `${vehPic(vehKind(S.vtypes[v?.vehicle_type_id]), on ? 'free' : 'off')}<span><b>${esc(name(l.drivers))}</b><small>${on ? 'is online now' : 'went offline'}</small></span>`;
+  box.prepend(b);
+  while (box.children.length > 2) box.lastChild.remove();
+  setTimeout(() => { b.classList.add('bye'); setTimeout(() => b.remove(), 350); }, 5000);
 }
 const liveSoon = debounce(() => { if (S.route === 'live' && $('#ldlist')) { liveSide(); liveCard(); } }, 400);
 const styleBtns = () => ['light', 'dark', ...(googleOk() ? ['satellite'] : [])].map((k) => `<button class="${mapStyle() === k ? 'on' : ''}" data-style="${k}" aria-pressed="${mapStyle() === k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('');
@@ -997,7 +1032,7 @@ PAGES.live = async (el, quiet) => {
       <div class="ldmap"><div class="mapbox" id="lmap"></div>
         <div class="ldlegend"><span class="free">Free</span><span class="trip">On trip</span><span class="off">Offline</span><span class="pick">Pickup</span><span class="drop">Drop</span></div>
         <div class="ldtools"><div class="ldseg" id="ldstyle">${styleBtns()}</div><button class="ldbtn" id="ldfit" title="Show everyone" aria-label="Show everyone">${ico('fit', 17)}</button><button class="ldbtn" id="ldfull" title="Full screen" aria-label="Full screen">${ico('full', 17)}</button></div>
-        <div class="ldcard" id="ldcard"></div></div></div>`;
+        <div class="ldnotes" id="ldnotes" aria-live="polite"></div><div class="ldcard" id="ldcard"></div></div></div>`;
     S.lmap = makeMap($('#lmap'), 11);
     S.llayer = null;
     const box = $('#ld');
@@ -1049,13 +1084,21 @@ PAGES.live = async (el, quiet) => {
   }
   const data = await liveData();
   if (S.route !== 'live' || !$('#ldlist')) return; // left the page while loading
+  const was = S.ld.on, on = new Map(data.drivers.map((l) => [l.driver_id, l]));
+  S.ld.on = on;
+  if (!fresh && was) {
+    for (const [id, l] of on) if (!was.has(id)) liveNote(l, true);
+    for (const [id, l] of was) if (!on.has(id)) liveNote(l, false);
+  }
   S.ld.data = data;
   const n = liveRows();
   $('#psub').textContent = `${n.active.length} drivers active · ${n.trip.length} on a trip · ${data.active.length} live orders`;
   liveCard();
   liveSide();
   const pts = livePaint();
-  if (fresh) liveFit(pts);
+  // someone new outside the view: open the map up to them, unless a partner or order is picked
+  const out = was && [...on].some(([id, l]) => !was.has(id) && !S.lmap.getBounds().contains([num(l.latitude), num(l.longitude)]));
+  if (fresh || (out && !S.ld.sel)) liveFit(pts);
 };
 
 /* ---------- orders ---------- */
