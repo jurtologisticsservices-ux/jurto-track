@@ -54,7 +54,7 @@ function toast(msg, kind = '') {
   box.append(t);
   setTimeout(() => t.remove(), 4200);
 }
-const fail = (e) => toast('⚠️ ' + esc(e?.message || e), 'bad');
+const fail = (e) => toast(esc(e?.message || e), 'bad');
 
 function ensureOverlay() {
   if ($('#scrim')) return;
@@ -119,7 +119,7 @@ function renderLogin(msg = '') {
   stopLive();
   $('#app').innerHTML = `
   <div class="login"><form class="login-card" id="lf">
-    <div class="brand"><div class="logo">J</div><div><b>JURTO</b><small>OPS CONSOLE</small></div></div>
+    <div class="brand"><div class="logo"><img src="logo.png" alt="" width="38" height="38"></div><div><b>JURTO</b><small>Admin</small></div></div>
     <h1>Welcome back</h1><p>Sign in with your JURTO admin account.</p>
     <label class="field"><span>Email</span><input class="input" name="email" type="email" autocomplete="username" required></label>
     <label class="field"><span>Password</span><input class="input" name="password" type="password" autocomplete="current-password" required></label>
@@ -150,7 +150,7 @@ function renderSetPassword(msg = '') {
   stopLive();
   $('#app').innerHTML = `
   <div class="login"><form class="login-card" id="pf">
-    <div class="brand"><div class="logo">J</div><div><b>JURTO</b><small>OPS CONSOLE</small></div></div>
+    <div class="brand"><div class="logo"><img src="logo.png" alt="" width="38" height="38"></div><div><b>JURTO</b><small>Admin</small></div></div>
     <h1>Set a new password</h1><p>Choose a password with at least 8 characters.</p>
     <label class="field"><span>New password</span><input class="input" name="p1" type="password" autocomplete="new-password" minlength="8" required></label>
     <label class="field"><span>Type it again</span><input class="input" name="p2" type="password" autocomplete="new-password" minlength="8" required></label>
@@ -176,6 +176,7 @@ async function boot() {
   if (!session) return renderLogin(LINK_ERROR ? 'That email link has expired or was already used. Ask for a new one below.' : '');
   S.user = session.user;
   try {
+    if (!(await secondStep())) return;
     S.admin = await q(sb.from('admin_users').select('email,first_name,is_active,admin_roles(role_name)').eq('auth_user_id', S.user.id).maybeSingle());
     if (!S.admin?.is_active) throw new Error('not_admin');
     S.dash = await q(sb.rpc('admin_dashboard'));
@@ -183,8 +184,10 @@ async function boot() {
     await sb.auth.signOut();
     return renderLogin(String(e.message).includes('not_admin') ? 'This account is not a JURTO admin.' : e.message);
   }
-  const vt = await q(sb.from('vehicle_types').select('id,type_name,is_active'));
+  const vt = await q(sb.from('vehicle_types').select('*'));
   S.vtypes = Object.fromEntries(vt.map((v) => [v.id, v.type_name]));
+  S.vtypeRows = vt;
+  await Promise.all([sosCount(), loadTestIds()]);
   renderShell();
   startLive();
   route();
@@ -206,7 +209,13 @@ const ICONS = {
   fit: '<path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="12" r="2.5"/>',
   full: '<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  sos: '<path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+  reports: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  phone: '<path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>',
+  demand: '<circle cx="9" cy="10" r="6"/><circle cx="18" cy="17" r="3.5"/><circle cx="9" cy="10" r="1.5"/>',
+  chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+  down: '<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
   chev: '<path d="m9 6 6 6-6 6"/>',
   menu: '<path d="M3 6h18M3 12h18M3 18h18"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
@@ -234,6 +243,9 @@ const NAV = [
   ['dashboard', 'dashboard', 'Dashboard'],
   ['live', 'live', 'Live dispatch'],
   ['orders', 'orders', 'Orders'],
+  ['inbox', 'chat', 'WhatsApp'],
+  ['reports', 'reports', 'Reports'],
+  ['demand', 'demand', 'Demand map'],
   ['-', 'People'],
   ['drivers', 'drivers', 'Drivers', 'drivers_to_verify'],
   ['customers', 'customers', 'Customers'],
@@ -243,7 +255,10 @@ const NAV = [
   ['pricing', 'pricing', 'Pricing'],
   ['promos', 'promos', 'Promo codes'],
   ['-', 'System'],
+  ['sos', 'sos', 'SOS alerts', 'sos_open'],
   ['support', 'support', 'Support', 'tickets_open'],
+  ['log', 'file', 'Activity log'],
+  ['health', 'activity', 'System health'],
   ['settings', 'settings', 'Settings'],
 ];
 const TITLES = Object.fromEntries(NAV.filter((n) => n[0] !== '-').map((n) => [n[0], n[2]]));
@@ -253,17 +268,17 @@ function renderShell() {
   $('#app').innerHTML = `
   <div class="shell">
     <nav class="side" id="side">
-      <div class="brand"><div class="logo">J</div><div><b>JURTO</b><small>OPS CONSOLE</small></div></div>
+      <div class="brand"><div class="logo"><img src="logo.png" alt="" width="38" height="38"></div><div><b>JURTO</b><small>Admin</small></div></div>
       ${NAV.map((n) => n[0] === '-' ? `<div class="sep">${n[1]}</div>` : `<a class="nav" href="#/${n[0]}" data-r="${n[0]}">${ico(n[1])}<span>${n[2]}</span>${n[3] && qd[n[3]] ? `<span class="count">${qd[n[3]]}</span>` : ''}</a>`).join('')}
       <div class="me"><span class="avatar sm">${esc(initial(S.admin))}</span><div><b>${esc(S.admin.first_name || S.admin.email)}</b><small>${esc((S.admin.admin_roles?.role_name || 'admin').replace('_', ' '))}</small></div><a href="#" id="logout" class="icon-btn" title="Sign out">${ico('logout', 16)}</a></div>
     </nav>
     <div class="main">
       <header class="top">
         <button class="icon-btn menu-btn" id="menu" aria-label="Menu">${ico('menu')}</button>
-        <div class="ttl"><div class="crumb">JURTO Ops <span>/</span> <span id="pcrumb"></span></div><h2 id="ptitle"></h2><div class="sub" id="psub"></div></div>
+        <div class="ttl"><h2 id="ptitle"></h2><div class="sub" id="psub"></div></div>
         <div class="grow"></div>
-        <label class="gsearch">${ico('search', 16)}<input id="gq" placeholder="Search orders, phone, address…" autocomplete="off"></label>
-        <span class="live off" id="live"><span class="dot"></span>CONNECTING</span>
+        <div class="gs"><label class="gsearch">${ico('search', 16)}<input id="gq" placeholder="Order, customer, driver or vehicle" aria-label="Search everything" autocomplete="off"><kbd>${/Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd></label><div class="gres" id="gres" hidden></div></div>
+        <span class="live off" id="live"><span class="dot"></span>Connecting</span>
         <a class="icon-btn bell" href="#/dashboard" title="Needs attention">${ico('bell')}${S.dash ? (() => { const n = Object.values(S.dash.queue || {}).reduce((a, b) => a + num(b), 0); return n ? `<span class="badge">${n}</span>` : ''; })() : ''}</a>
         <button class="icon-btn theme-btn" id="theme" title="Light / dark">${ico(theme() === 'light' ? 'moon' : 'sun')}</button>
         <span class="clock" id="clock"></span>
@@ -280,13 +295,8 @@ function renderShell() {
     $('#theme').innerHTML = ico(theme() === 'light' ? 'moon' : 'sun');
     if (['dashboard'].includes(S.route)) PAGES.dashboard($('#page'), true).catch(() => {});
   };
-  $('#gq').onkeydown = (e) => {
-    if (e.key !== 'Enter') return;
-    S.ordersQ = e.target.value.trim();
-    S.ordersTab = 'all';
-    if (S.route === 'orders') route(); else location.hash = '#/orders';
-  };
-  const tick = () => { const c = $('#clock'); if (c) c.textContent = new Date().toLocaleString('en-IN', { weekday: 'short', hour: 'numeric', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Kolkata' }); };
+  wireGlobalSearch();
+  const tick = () => { const c = $('#clock'); if (c) c.textContent = new Date().toLocaleString('en-IN', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }); };
   tick();
   clearInterval(S.clockT);
   S.clockT = setInterval(tick, 1000);
@@ -300,7 +310,6 @@ function route() {
   $$('.nav').forEach((a) => a.classList.toggle('on', a.dataset.r === S.route));
   $('#side')?.classList.remove('open');
   $('#ptitle').textContent = TITLES[S.route];
-  $('#pcrumb').textContent = TITLES[S.route];
   for (const c of S.charts.splice(0)) try { c.destroy(); } catch (_) {}
   $('#psub').textContent = '';
   closeDrawer();
@@ -316,58 +325,99 @@ function startLive() {
   stopLive();
   S.channel = sb.channel('ops-console')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, (p) => {
-      if (p.eventType === 'INSERT') toast(`🆕 New order <b>#${shortId(p.new.id)}</b> · ${rupees(p.new.estimated_fare)}`, 'hot');
-      if (p.eventType === 'UPDATE' && p.old?.status !== p.new.status && p.new.status === 'cancelled') toast(`❌ Order <b>#${shortId(p.new.id)}</b> cancelled`, 'bad');
+      if (p.eventType === 'INSERT') toast(`New order <b>#${shortId(p.new.id)}</b> · ${rupees(p.new.estimated_fare)}`, 'hot');
+      if (p.eventType === 'UPDATE' && p.old?.status !== p.new.status && p.new.status === 'cancelled') toast(`Order <b>#${shortId(p.new.id)}</b> cancelled`, 'bad');
       refreshSoon();
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'driver_locations' }, (p) => { if (S.route === 'live' || S.route === 'dashboard') moveDriver(p.new); })
     .subscribe((st) => {
       S.live = st === 'SUBSCRIBED';
       const el = $('#live');
-      if (el) { el.classList.toggle('off', !S.live); el.lastChild.textContent = S.live ? 'LIVE' : 'RECONNECTING'; }
+      if (el) { el.classList.toggle('off', !S.live); el.lastChild.textContent = S.live ? 'Live' : 'Reconnecting'; }
     });
   // polling fallback, in case realtime is blocked on the network
   S.poll = setInterval(refreshSoon, 30000);
+  startSosLive();
 }
 function stopLive() {
   if (S.channel) sb.removeChannel(S.channel);
+  if (S.sosChannel) sb.removeChannel(S.sosChannel);
   S.channel = null;
+  S.sosChannel = null;
   clearInterval(S.poll);
+}
+
+/* ---------------- SOS (rides) ---------------- */
+// Open SOS alerts for the menu badge. null when the rides migration is not applied yet (no sos_events table).
+async function sosCount() {
+  const { count, error } = await sb.from('sos_events').select('id', { count: 'exact', head: true }).is('resolved_at', null);
+  S.sosReady = !error;
+  if (S.dash) S.dash.queue = { ...(S.dash.queue || {}), sos_open: error ? 0 : count || 0 };
+}
+function sosBeep() {
+  try {
+    const a = new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.35, 0.7].forEach((t) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(0.25, a.currentTime + t); o.start(a.currentTime + t); o.stop(a.currentTime + t + 0.22); });
+  } catch (_) {}
+}
+// the SOS count next to the menu item, updated in place (the page itself is not re-drawn)
+function sosBadge() {
+  const a = $('.nav[data-r="sos"]');
+  if (!a) return;
+  const n = S.dash?.queue?.sos_open || 0;
+  let c = $('.count', a);
+  if (!n) return c && c.remove();
+  if (!c) { c = document.createElement('span'); c.className = 'count'; a.append(c); }
+  c.textContent = n;
+}
+function startSosLive() {
+  if (!S.sosReady) return;
+  if (window.Notification && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+  S.sosChannel = sb.channel('ops-sos')
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'sos_events' }, async (p) => {
+      sosBeep();
+      toast(`🚨 <b>SOS</b> from the ${p.new.role === 'driver' ? 'driver' : 'rider'} · trip <b>#${shortId(p.new.order_id)}</b> · <a href="#/sos">open</a>`, 'bad');
+      if (window.Notification && Notification.permission === 'granted') new Notification('JURTO SOS', { body: `From the ${p.new.role} · trip #${shortId(p.new.order_id)}` });
+      await sosCount();
+      sosBadge();
+      if (S.route === 'sos') PAGES.sos($('#page')).catch(fail);
+    })
+    .subscribe();
 }
 
 /* ---------------- map ---------------- */
 // Google Maps (website key, locked to this site) drawn inside Leaflet through GoogleMutant, so the vehicles,
 // pins and route lines stay the same. If Google refuses the key, the maps fall back to OpenStreetMap.
 const GMAP_LIGHT = [
-  { elementType: 'geometry', stylers: [{ color: '#F1F3F7' }] },
+  { elementType: 'geometry', stylers: [{ color: '#EDF2FF' }] },
   { elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
-  { elementType: 'labels.text.fill', stylers: [{ color: '#66728A' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: '#4A5A8C' }] },
   { elementType: 'labels.text.stroke', stylers: [{ color: '#FFFFFF' }] },
-  { featureType: 'administrative', elementType: 'geometry', stylers: [{ color: '#D5DBE6' }] },
+  { featureType: 'administrative', elementType: 'geometry', stylers: [{ color: '#BECBF0' }] },
   { featureType: 'administrative.land_parcel', stylers: [{ visibility: 'off' }] },
   { featureType: 'poi', stylers: [{ visibility: 'off' }] },
-  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ visibility: 'on' }, { color: '#DDEBDD' }] },
+  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ visibility: 'on' }, { color: '#BFEBCF' }] },
   { featureType: 'road', elementType: 'geometry.fill', stylers: [{ color: '#FFFFFF' }] },
-  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#E1E6EE' }] },
-  { featureType: 'road.arterial', elementType: 'geometry.stroke', stylers: [{ color: '#D6DCE7' }] },
-  { featureType: 'road.highway', elementType: 'geometry.fill', stylers: [{ color: '#DCE3EF' }] },
-  { featureType: 'road.highway', elementType: 'geometry.stroke', stylers: [{ color: '#BFCADC' }] },
+  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#D5DFF8' }] },
+  { featureType: 'road.arterial', elementType: 'geometry.stroke', stylers: [{ color: '#C3D1F4' }] },
+  { featureType: 'road.highway', elementType: 'geometry.fill', stylers: [{ color: '#FFE1A1' }] },
+  { featureType: 'road.highway', elementType: 'geometry.stroke', stylers: [{ color: '#F2C15E' }] },
   { featureType: 'transit', stylers: [{ visibility: 'off' }] },
-  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#C9DDF0' }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#A5D3FF' }] },
 ];
 const GMAP_DARK = [
-  { elementType: 'geometry', stylers: [{ color: '#16223A' }] },
+  { elementType: 'geometry', stylers: [{ color: '#171C46' }] },
   { elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
-  { elementType: 'labels.text.fill', stylers: [{ color: '#A3B0CA' }] },
-  { elementType: 'labels.text.stroke', stylers: [{ color: '#0F1A2E' }] },
-  { featureType: 'administrative', elementType: 'geometry', stylers: [{ color: '#34466C' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: '#B9C3F2' }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: '#0E1233' }] },
+  { featureType: 'administrative', elementType: 'geometry', stylers: [{ color: '#3C4690' }] },
   { featureType: 'administrative.land_parcel', stylers: [{ visibility: 'off' }] },
   { featureType: 'poi', stylers: [{ visibility: 'off' }] },
-  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#2B3B5C' }] },
-  { featureType: 'road', elementType: 'labels.text.fill', stylers: [{ color: '#8A99B8' }] },
-  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#43588A' }] },
+  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#2C357A' }] },
+  { featureType: 'road', elementType: 'labels.text.fill', stylers: [{ color: '#A0ACE6' }] },
+  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#5561C4' }] },
   { featureType: 'transit', stylers: [{ visibility: 'off' }] },
-  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0A1428' }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0B2350' }] },
 ];
 window.jurtoNoGoogle = () => {
   if (S.noGoogle) return;
@@ -517,7 +567,7 @@ function moveDriver(r) {
   if (!known || change) refreshSoon();
 }
 
-const LINE = { free: '#16A34A', trip: '#2563EB', off: '#94A3B8', wait: '#F59E0B' };
+const LINE = { free: '#059669', trip: '#4F46E5', off: '#8795C9', wait: '#F59E0B' };
 // A driver whose phone has not reported for 3 minutes (the app reports every minute) has lost signal.
 const weakSignal = (l) => Date.now() - new Date(l.recorded_at) > 3 * 60000;
 const waitMin = (o) => Math.max(0, Math.floor((Date.now() - new Date(o.created_at)) / 60000));
@@ -576,7 +626,101 @@ function paintMap(m, { drivers, active, busy }, layer, opt = {}) {
 }
 
 /* ================= PAGES ================= */
-const PAGES = {};
+/* ---------------- shared: paging, CSV, dates, search ---------------- */
+// The database returns at most 1000 rows per call, so read page by page. `make` builds a fresh query each time.
+async function all(make, max = 20000) {
+  const out = [];
+  for (let i = 0; i < max; i += 1000) {
+    const rows = await q(make().range(i, i + 999));
+    out.push(...rows);
+    if (rows.length < 1000) break;
+  }
+  return out;
+}
+const DAY = 864e5;
+const istDay = (d) => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+const istStart = (day) => new Date(day + 'T00:00:00+05:30').toISOString();
+const daysAgo = (n) => istStart(istDay(Date.now() - n * DAY));
+function saveCsv(file, head, rows) {
+  // a cell that starts like a formula is made plain text, so a customer's name can never run in Excel
+  const cell = (v) => { let t = String(v ?? ''); if (/^[=+\-@\t\r]/.test(t) && !/^-?\d+(\.\d+)?$/.test(t)) t = "'" + t; return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const blob = new Blob(['\ufeff' + [head, ...rows].map((r) => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `jurto-${file}-${istDay(Date.now())}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast(`Downloaded ${rows.length} rows`, 'ok');
+}
+const REASON = { no_driver_found: 'No driver found', payment_not_completed: 'Payment not completed', admin: 'Cancelled by JURTO', customer_request: 'Customer asked JURTO', fraud: 'Suspected fraud' };
+const reason = (o) => REASON[o.cancellation_reason] || o.cancellation_reason || 'No reason given';
+const tel = (p) => '+91' + String(p || '').replace(/\D/g, '').slice(-10);
+const canCall = (p) => /^\+?\d{10,13}$/.test(String(p || '')); // a deleted account keeps a made-up value here
+const waLink = (p) => 'https://wa.me/' + tel(p).slice(1);
+const tally = (rows, key) => { const m = new Map(); for (const x of rows) { const k = key(x); m.set(k, (m.get(k) || 0) + 1); } return [...m].sort((a, b) => b[1] - a[1]); };
+const bars = (list, color, cls = '') => { const mx = Math.max(1, ...list.map((x) => x[1])); return `<div class="rows ${cls}">${list.map(([l, n]) => `<div class="rr"><span title="${esc(l)}">${esc(l)}</span><div class="tr"><div style="width:${(n / mx) * 100}%;background:${color}"></div></div><b>${n}</b></div>`).join('')}</div>`; };
+// booked > driver found > delivered. A booking still running is not counted as lost.
+function flow(rows) {
+  const n = rows.length, got = rows.filter((o) => o.accepted_at || ['accepted', 'in_transit', 'completed'].includes(o.status)).length, done = rows.filter((o) => o.status === 'completed').length;
+  return `<div class="flow">${[['Booked', n, 'var(--g-azure)'], ['Driver found', got, 'var(--g-violet)'], ['Delivered', done, 'var(--g-emerald)']].map(([l, v, c]) => `<div class="fr"><span>${l}</span><div class="tr"><div style="width:${n ? (v / n) * 100 : 0}%;background:${c}"></div></div><span><b>${v}</b> <span class="muted small">${n ? Math.round((v / n) * 100) : 0}%</span></span></div>`).join('')}</div>`;
+}
+const clean = (t) => t.replace(/[,()"'\\*%:]/g, ' ').replace(/\s+/g, ' ').trim();
+// filter text for an order search over the whole database: order number, address, driver, vehicle, or the customer
+async function orderFilter(text) {
+  const t = clean(text), digits = t.replace(/\D/g, '');
+  if (!t) return '';
+  const who = await q(sb.from('customers').select('id').or([`first_name.ilike.*${t}*`, `last_name.ilike.*${t}*`, ...(digits.length >= 4 ? [`phone.ilike.*${digits.slice(-10)}*`] : [])].join(',')).limit(50));
+  const f = ['pickup_address', 'dropoff_address', 'driver_name', 'vehicle_number'].map((c) => `${c}.ilike.*${t}*`);
+  if (who.length) f.push(`customer_id.in.(${who.map((c) => c.id).join(',')})`);
+  const hex = t.replace(/^#/, '').toLowerCase();
+  if (/^[0-9a-f]{8}$/.test(hex)) f.push(`and(id.gte.${hex}-0000-0000-0000-000000000000,id.lte.${hex}-ffff-ffff-ffff-ffffffffffff)`);
+  return f.join(',');
+}
+function wireGlobalSearch() {
+  const inp = $('#gq'), box = $('#gres');
+  let turn = 0;
+  const hide = () => { box.hidden = true; };
+  const run = debounce(async () => {
+    const t = clean(inp.value), mine = ++turn;
+    if (t.length < 2) return hide();
+    try {
+      const digits = t.replace(/\D/g, ''), ph = digits.length >= 4 ? [`phone.ilike.*${digits.slice(-10)}*`] : [];
+      const names = [`first_name.ilike.*${t}*`, `last_name.ilike.*${t}*`, ...ph].join(',');
+      const [cs, ds, vs, of] = await Promise.all([
+        q(sb.from('customers').select('id,first_name,last_name,phone').or(names).limit(5)),
+        q(sb.from('drivers').select('id,first_name,last_name,phone').or(names).limit(5)),
+        q(sb.from('vehicles').select('registration_number,drivers(id,first_name,last_name,phone)').ilike('registration_number', `%${t.replace(/\s/g, '')}%`).limit(5)),
+        orderFilter(t),
+      ]);
+      const os = await q(sb.from('orders').select('id,status,created_at,pickup_address,dropoff_address').or(of).order('created_at', { ascending: false }).limit(6));
+      if (mine !== turn) return;
+      const drivers = [...ds, ...vs.filter((v) => v.drivers && !ds.some((d) => d.id === v.drivers.id)).map((v) => ({ ...v.drivers, reg: v.registration_number }))];
+      const group = (h, list, f) => (list.length ? `<h5>${h}</h5>${list.map(f).join('')}` : '');
+      const person = (k) => (p) => `<button data-k="${k}" data-id="${p.id}"><span class="avatar sm">${esc(initial(p))}</span><div><b>${esc(name(p))}</b><small>${esc([p.phone, p.reg?.toUpperCase()].filter(Boolean).join(' · '))}</small></div></button>`;
+      box.innerHTML = group('Orders', os, (o) => `<button data-k="o" data-id="${o.id}"><div><b>#${shortId(o.id)} <span class="muted small">${fmtDate(o.created_at)}</span></b><small>${esc(o.pickup_address)} to ${esc(o.dropoff_address)}</small></div>${chip(o.status)}</button>`)
+        + group('Customers', cs, person('c')) + group('Drivers', drivers, person('d')) || '<div class="empty small">Nothing found. Try a phone number or an area name.</div>';
+      box.hidden = false;
+    } catch (e) { fail(e); }
+  }, 250);
+  inp.oninput = run;
+  inp.onfocus = () => { if (inp.value) run(); };
+  inp.onkeydown = (e) => {
+    if (e.key === 'Escape') { hide(); inp.blur(); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); $('button', box)?.focus(); }
+    if (e.key === 'Enter' && inp.value.trim()) { S.ordersQ = inp.value.trim(); S.ordersTab = 'all'; S.ordersDays = ''; S.ordersVt = ''; hide(); if (S.route === 'orders') route(); else location.hash = '#/orders'; }
+  };
+  box.onkeydown = (e) => {
+    const b = $$('button', box), i = b.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); b[Math.min(i + 1, b.length - 1)]?.focus(); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); (i > 0 ? b[i - 1] : inp).focus(); }
+    if (e.key === 'Escape') { hide(); inp.focus(); }
+  };
+  box.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; hide(); ({ o: openOrder, c: openCustomer, d: openDriver })[b.dataset.k](b.dataset.id); };
+}
+document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && $('#gq')) { e.preventDefault(); $('#gq').focus(); $('#gq').select(); } });
+document.addEventListener('click', (e) => { if (!e.target.closest('.gs')) { const b = $('#gres'); if (b) b.hidden = true; } });
+
+const PAGES = { ...PRO };
 // shared page pieces: a row of summary cards, a search box with an icon, and an empty state
 const stats = (items) => `<div class="grid stats">${items.map(([i, tone, lbl, val, sub]) => `<div class="card stat"><span class="kic ${tone}">${ico(i, 17)}</span><div><div class="lbl">${lbl}</div><div class="val">${val}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div></div>`).join('')}</div>`;
 const searchBox = (id, ph, val) => `<label class="sbox">${ico('search', 15)}<input id="${id}" placeholder="${esc(ph)}" value="${esc(val || '')}" autocomplete="off"></label>`;
@@ -584,146 +728,160 @@ const empty = (i, text) => `<div class="empty"><span class="eic">${ico(i, 22)}</
 const weekAgo = () => Date.now() - 7 * 864e5;
 
 /* ---------- dashboard ---------- */
-const CH = { blue: '#5B7CC4', blueSoft: 'rgba(91,124,196,.22)', red: '#E00000', redSoft: '#7A1E2A', amber: '#C9A227', grid: 'rgba(138,151,178,.10)', tick: '#6B7896' };
+const CH = { blue: '#2563EB', green: '#10B981', cancel: '#FB923C', other: '#38BDF8', grid: 'rgba(99,120,190,.14)', tick: '#6A78A6' };
+// a bar that goes from a lighter top to a deeper foot
+const fade = (a, b) => (c) => { const ar = c.chart.chartArea; if (!ar) return a; const g = c.chart.ctx.createLinearGradient(0, ar.top, 0, ar.bottom); g.addColorStop(0, a); g.addColorStop(1, b); return g; };
 function chart(el, cfg) {
   if (!window.Chart || !el) return null;
   Chart.defaults.color = CH.tick;
-  Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
-  Chart.defaults.font.size = 11;
+  Chart.defaults.font.family = 'Outfit, system-ui, sans-serif';
+  Chart.defaults.font.size = 12;
   const c = new Chart(el, cfg);
   S.charts.push(c);
   return c;
 }
-const tooltip = { backgroundColor: '#16213A', borderColor: '#2A3958', borderWidth: 1, titleColor: '#E8EDF7', bodyColor: '#C9D2E5', padding: 10, cornerRadius: 10, displayColors: true, boxPadding: 4 };
-function spark(vals, color) {
-  const w = 110, h = 34, max = Math.max(1, ...vals), n = vals.length;
-  const pts = vals.map((v, i) => [(i / Math.max(1, n - 1)) * w, h - 3 - (v / max) * (h - 8)]);
-  const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
-  const id = 'g' + Math.random().toString(36).slice(2, 8);
-  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".35"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
-    <path d="${line} L${w} ${h} L0 ${h} Z" fill="url(#${id})"/><path d="${line}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
-}
-function delta(now, before, goodWhenUp = true) {
-  now = num(now); before = num(before);
-  if (!now && !before) return `<span class="delta flat">— same as yesterday</span>`;
-  if (!before) return `<span class="delta ${goodWhenUp ? 'up' : 'down'}">▲ new vs yesterday</span>`;
-  const pct = Math.round(((now - before) / before) * 100);
-  if (!pct) return `<span class="delta flat">— same as yesterday</span>`;
-  const good = pct > 0 === goodWhenUp;
-  return `<span class="delta ${good ? 'up' : 'down'}">${pct > 0 ? '▲' : '▼'} ${Math.abs(pct)}% vs yesterday</span>`;
-}
-
+const tooltip = { backgroundColor: '#1B2559', borderColor: '#3B4A94', borderWidth: 1, titleColor: '#E8EDF7', bodyColor: '#C9D2E5', padding: 10, cornerRadius: 10, displayColors: true, boxPadding: 4 };
 PAGES.dashboard = async (el, quiet) => {
-  const [d, recent] = await Promise.all([
+  const since = daysAgo(29);
+  const [d, recent, monthAll, cars, calls] = await Promise.all([
     q(sb.rpc('admin_dashboard')),
-    q(sb.from('orders').select('id,status,created_at,estimated_fare,final_fare,pickup_address,dropoff_address,vehicle_type_id,customers(first_name,last_name,phone)').order('created_at', { ascending: false }).limit(8)),
+    q(sb.from('orders').select('id,status,created_at,estimated_fare,final_fare,pickup_address,dropoff_address,vehicle_type_id,customers(first_name,last_name,phone)').order('created_at', { ascending: false }).limit(6)),
+    all(() => sb.from('orders').select('id,status,created_at,accepted_at,cancellation_reason,estimated_fare,pickup_address,vehicle_type_id,customer_id,customers(first_name,last_name,phone)').gte('created_at', since).order('created_at', { ascending: false }).order('id')),
+    all(() => sb.from('vehicles').select('id,vehicle_type_id,drivers!inner(is_active,is_verified,is_online)').eq('is_active', true).order('id')),
+    maybe(sb.from('booking_followups').select('order_id,outcome,note').gte('created_at', daysAgo(8))),
   ]);
-  S.dash = d;
-  const t = d.today || {}, y = d.yesterday || {}, lv = d.live || {}, qd = d.queue || {};
+  const month = realOnly(monthAll), called = new Map((calls || []).map((x) => [x.order_id, x]));
+  S.dash = { ...d, queue: { ...(d.queue || {}), sos_open: S.dash?.queue?.sos_open || 0 } };
+  const t = d.today || {}, y = d.yesterday || {}, lv = d.live || {}, qd = S.dash.queue;
   const tr = d.trend || d.week || [];
-  const col = (k) => tr.map((x) => num(x[k]));
-  $('#psub').textContent = 'Chennai · ' + new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' });
-  const kpi = (icon, tone, lbl, val, foot, sp) => `<div class="card kpi"><div class="kh"><span class="kic ${tone}">${ico(icon, 17)}</span><span class="lbl">${lbl}</span></div>
-    <div class="kb"><div><div class="val">${val}</div>${foot}</div>${sp || ''}</div></div>`;
-  const rate = t.orders ? Math.round((t.completed / t.orders) * 100) : 0;
-  const queue = [
-    ['shield', 'Drivers to verify', qd.drivers_to_verify, 'drivers'],
-    ['file', 'Documents pending', qd.docs_pending, 'drivers'],
-    ['fleets', 'Fleets to verify', qd.fleets_to_verify, 'fleets'],
-    ['bank', 'Payout requests', qd.payouts_pending, 'payouts'],
-    ['support', 'Open tickets', qd.tickets_open, 'support'],
-  ];
-  const qTotal = queue.reduce((a, x) => a + num(x[2]), 0);
-  const st = d.status_7d || {};
-  const stTotal = Object.values(st).reduce((a, b) => a + num(b), 0);
+  $('#psub').textContent = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' });
+  const yday = (v) => `<span class="delta flat">yesterday ${v}</span>`;
+  const kpi = (ic, lbl, val, foot) => `<div class="card kpi"><span class="lbl">${lbl}</span><span class="ki">${ico(ic, 20)}</span><div class="kb"><div><div class="val">${val}</div>${foot}</div></div></div>`;
+  // a missed booking = no driver was found, and the same customer has not had a delivery since
+  const missed = month.filter((o) => o.cancellation_reason === 'no_driver_found' && new Date(o.created_at) > Date.now() - 7 * DAY
+    && !month.some((x) => x.customer_id === o.customer_id && x.created_at > o.created_at && ['accepted', 'in_transit', 'completed'].includes(x.status)))
+    .filter((o, i, a) => a.findIndex((x) => x.customer_id === o.customer_id) === i);
+  const toCall = missed.filter((o) => !called.has(o.id));
+  const todo = [
+    ['SOS open', qd.sos_open, '#/sos'], ['Waiting for a driver', lv.pending, '#/live'], ['Missed bookings to call', toCall.length, '#missed'],
+    ['Drivers to verify', qd.drivers_to_verify, '#/drivers'], ['Documents to check', qd.docs_pending, '#/drivers'], ['Fleets to verify', qd.fleets_to_verify, '#/fleets'],
+    ['Payouts to send', qd.payouts_pending, '#/payouts'], ['Support tickets', qd.tickets_open, '#/support'],
+  ].filter((x) => num(x[1]));
+  const lost = tally(month.filter((o) => o.status === 'cancelled'), reason).slice(0, 5);
+  const types = (S.vtypeRows || []).filter((v) => v.is_active && v.service !== 'ride').sort((a, b) => num(a.base_rate) - num(b.base_rate)).map((v) => {
+    const mine = cars.filter((c) => c.vehicle_type_id === v.id && c.drivers.is_active && c.drivers.is_verified);
+    return { name: v.type_name, orders: month.filter((o) => o.vehicle_type_id === v.id).length, drivers: mine.length, online: mine.filter((c) => c.drivers.is_online).length };
+  });
+  const hints = await tips(month, types);
+  const orders14 = tr.reduce((a, x) => a + num(x.orders), 0);
   const html = `
+  ${todo.length ? `<div class="todo"><b>To do now</b>${todo.map(([l, n, h]) => `<a href="${h}" ${h === '#missed' ? 'data-jump' : ''}><strong>${num(n)}</strong>${l}</a>`).join('')}</div>` : '<div class="todo clear">Nothing is waiting for you right now.</div>'}
   <div class="grid kpis">
-    ${kpi('orders', 'blue', 'Orders today', num(t.orders), delta(t.orders, y.orders), spark(col('orders'), CH.blue))}
-    ${kpi('check', 'green', 'Delivered', num(t.completed), `<span class="delta flat">${t.orders ? rate + '% completion' : 'no orders yet'}</span>`, spark(col('completed'), '#4FA77A'))}
-    ${kpi('rupee', 'red', 'GMV', rupees(t.gmv), delta(t.gmv, y.gmv), spark(col('gmv'), CH.red))}
-    ${kpi('bank', 'violet', 'JURTO earnings', rupees(t.commission), delta(t.commission, y.commission), spark(col('commission'), '#8B7CC4'))}
-    ${kpi('drivers', 'green', 'Drivers online', `${num(lv.drivers_online)}<small> / ${num(lv.drivers_total)}</small>`, `<span class="delta flat">${num(lv.on_trip)} on a trip · ${num(lv.pending)} waiting</span>`)}
-    ${kpi('xc', 'amber', 'Cancelled today', num(t.cancelled), delta(t.cancelled, y.cancelled, false), spark(col('cancelled'), CH.amber))}
+    ${kpi('orders', 'Orders today', num(t.orders), yday(num(y.orders)))}
+    ${kpi('check', 'Delivered today', num(t.completed), `<span class="delta flat">${t.orders ? Math.round((t.completed / t.orders) * 100) + '% of orders' : 'no orders yet'}</span>`)}
+    ${kpi('rupee', 'Delivered fares today', rupees(t.gmv), yday(rupees(y.gmv)))}
+    ${kpi('bank', 'JURTO earnings today', rupees(t.commission), yday(rupees(y.commission)))}
+    ${kpi('drivers', 'Drivers online', `${num(lv.drivers_online)}<small> of ${num(lv.drivers_total)}</small>`, `<span class="delta flat">${num(lv.on_trip)} on a trip</span>`)}
   </div>
-
+  ${tipsHtml(hints)}
   <div class="grid two" style="margin-top:16px">
-    <div class="card"><div class="ch"><div><h3>Orders & revenue</h3><div class="cs">Last 14 days · bars = orders, line = GMV</div></div>
-      <div class="kstat"><b>${tr.reduce((a, x) => a + num(x.orders), 0)}</b><span>orders</span></div><div class="kstat"><b>${rupees(tr.reduce((a, x) => a + num(x.gmv), 0))}</b><span>GMV</span></div></div>
-      <div class="chartbox tall"><canvas id="c_trend"></canvas></div></div>
-    <div class="card"><div class="ch"><div><h3>Order status</h3><div class="cs">Last 7 days</div></div></div>
-      <div class="donut"><div class="chartbox"><canvas id="c_status"></canvas></div><div class="dc"><b>${stTotal}</b><span>orders</span></div></div>
-      <div class="dl">${[['completed', 'Delivered', CH.blue], ['cancelled', 'Cancelled', CH.redSoft], ['active', 'Active / scheduled', CH.amber]].map(([k, l, c]) => {
-        const n = k === 'active' ? num(st.pending) + num(st.accepted) + num(st.in_transit) + num(st.scheduled) : num(st[k]);
-        return `<div><i style="background:${c}"></i>${l}<span class="grow"></span><b>${n}</b><span class="dim">${stTotal ? Math.round((n / stTotal) * 100) : 0}%</span></div>`;
-      }).join('')}</div></div>
+    <div class="card"><div class="ch"><div><h3>Orders, last 14 days</h3><div class="cs">${orders14} orders · ${rupees(tr.reduce((a, x) => a + num(x.gmv), 0))} delivered fares</div></div>
+      <div class="legend2"><span><i style="background:${CH.green}"></i>Delivered</span><span><i style="background:${CH.cancel}"></i>Cancelled</span><span><i style="background:${CH.other}"></i>Running</span></div></div>
+      <div class="chartbox tall"><canvas id="c_trend" role="img" aria-label="Orders per day for the last 14 days"></canvas></div></div>
+    <div class="card"><div class="ch"><div><h3>What happens to bookings</h3><div class="cs">Last 30 days</div></div><a class="btn sm" href="#/reports">Full report</a></div>
+      ${month.length ? flow(month) : '<div class="empty small">No bookings in the last 30 days</div>'}
+      ${lost.length ? `<div class="sub-h">Why orders were cancelled</div>${bars(lost, CH.cancel)}` : ''}</div>
   </div>
-
   <div class="grid two" style="margin-top:16px">
-    <div class="card"><div class="ch"><div><h3>Live map</h3><div class="cs">${num(lv.drivers_online)} drivers online · ${num(lv.pending) + num(lv.on_trip)} live orders</div></div><a class="btn sm" href="#/live">Open dispatch ${ico('chev', 14)}</a></div><div class="mapbox" id="dmap"></div></div>
-    <div class="card"><div class="ch"><div><h3>Needs attention</h3><div class="cs">${qTotal ? qTotal + ' items waiting for you' : 'All clear'}</div></div></div>
-      <div class="qlist">${queue.map(([i, l, n, r]) => `<a class="qi ${num(n) ? 'hot' : ''}" href="#/${r}"><span class="kic ${num(n) ? 'red' : 'grey'}">${ico(i, 16)}</span><span>${l}</span><span class="grow"></span><b>${num(n)}</b>${ico('chev', 14)}</a>`).join('')}</div>
-      <div class="mini"><div><span>All-time orders</span><b>${num(d.totals?.orders)}</b></div><div><span>Delivered</span><b>${num(d.totals?.completed)}</b></div><div><span>Customers</span><b>${num(d.totals?.customers)}</b></div></div>
-    </div>
+    <div class="card" id="missed"><div class="ch"><div><h3>Missed bookings</h3><div class="cs">Last 7 days. No driver was found, so call and offer to book again</div></div></div>
+      ${missed.length ? `<div class="list">${[...toCall, ...missed.filter((o) => called.has(o.id))].slice(0, 6).map((o) => `<div><div class="grow"><b>${esc(name(o.customers))}</b> <span class="muted small">${ago(o.created_at)}</span><small>${esc(S.vtypes[o.vehicle_type_id] || '')} · ${rupees(o.estimated_fare)} · from ${esc(o.pickup_address)}</small></div>
+        ${canCall(o.customers?.phone) ? `<a class="btn sm good" href="tel:${tel(o.customers.phone)}">${ico('phone', 14)} Call</a><a class="btn sm" target="_blank" rel="noopener" href="${waLink(o.customers.phone)}">${ico('chat', 14)} WhatsApp</a>` : ''}${called.has(o.id) ? chip('grey', FOLLOW[called.get(o.id).outcome]) : calls ? `<button class="btn sm" data-call="${o.id}">${ico('check', 14)} Called</button>` : ''}<button class="btn sm ghost" data-o="${o.id}">Open</button></div>`).join('')}</div>` : '<div class="empty small">No missed bookings this week</div>'}</div>
+    <div class="card"><div class="ch"><div><h3>Drivers for each vehicle</h3><div class="cs">Bookings in 30 days against verified drivers</div></div></div>
+      <div class="gap-row h"><span>Vehicle</span><span>Bookings</span><span>Drivers</span><span></span></div>
+      ${types.map((v) => `<div class="gap-row"><span>${esc(v.name)}</span><span>${v.orders}</span><span>${v.drivers}</span><span>${!v.drivers ? chip('pending', 'No drivers') : v.online ? chip('ok', v.online + ' online') : chip('pending', 'All offline')}</span></div>`).join('')}</div>
   </div>
-
-  <div class="grid two even" style="margin-top:16px">
-    <div class="card"><div class="ch"><div><h3>Orders by hour</h3><div class="cs">Today · find your peak time</div></div></div><div class="chartbox"><canvas id="c_hours"></canvas></div></div>
-    <div class="card"><div class="ch"><div><h3>Vehicle mix</h3><div class="cs">Last 7 days</div></div></div>
-      ${(d.vehicles_7d || []).length ? `<div class="hbars">${(() => { const vs = d.vehicles_7d, mx = Math.max(...vs.map((v) => v.orders)); return vs.map((v) => `<div class="hb"><span class="nm">${esc(v.name)}</span><div class="tr"><div style="width:${(v.orders / mx) * 100}%"></div></div><b>${v.orders}</b></div>`).join(''); })()}</div>` : `<div class="empty small">No orders in the last 7 days</div>`}
-    </div>
-  </div>
-
-  <div class="card" style="margin-top:16px"><div class="ch"><div><h3>Latest orders</h3><div class="cs">Click a row for the full timeline</div></div><a class="btn sm" href="#/orders">All orders ${ico('chev', 14)}</a></div>
-    ${orderTable(recent)}</div>`;
+  <div class="grid two" style="margin-top:16px">
+    <div class="card"><div class="ch"><div><h3>Live map</h3><div class="cs">Online: ${num(lv.drivers_online)} · Live orders: ${num(lv.pending) + num(lv.on_trip)}</div></div><a class="btn sm" href="#/live">Open dispatch</a></div><div class="mapbox" id="dmap"></div></div>
+    <div class="card"><div class="ch"><div><h3>Latest orders</h3></div><a class="btn sm" href="#/orders">All orders</a></div>
+      <div class="list">${recent.map((o) => `<div data-o="${o.id}" style="cursor:pointer"><div class="grow"><b>${esc(name(o.customers))}</b> <span class="muted small">${ago(o.created_at)}</span><small>${esc(o.pickup_address)} to ${esc(o.dropoff_address)}</small></div><span class="strong">${rupees(o.final_fare ?? o.estimated_fare)}</span>${chip(o.status)}</div>`).join('') || '<div class="empty small">No orders yet</div>'}</div></div>
+  </div>`;
   for (const c of S.charts.splice(0)) try { c.destroy(); } catch (_) {}
-  if (quiet && $('#dmap')) {
-    // refresh numbers without rebuilding the map
-    const keepMap = $('#dmap');
-    el.innerHTML = html;
-    $('#dmap').replaceWith(keepMap);
-  } else {
-    el.innerHTML = html;
-    S.dmap = makeMap($('#dmap'), 11);
-    S.dlayer = null;
-  }
-  wireOrderRows(el);
-  const anim = quiet ? false : { duration: 700 };
-  chart($('#c_trend'), {
-    data: {
-      labels: tr.map((x) => new Date(x.day + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })),
-      datasets: [
-        { type: 'bar', label: 'Delivered', data: col('completed'), backgroundColor: CH.blue, borderRadius: 4, stack: 'o', yAxisID: 'y', maxBarThickness: 26 },
-        { type: 'bar', label: 'Cancelled', data: col('cancelled'), backgroundColor: CH.redSoft, borderRadius: 4, stack: 'o', yAxisID: 'y', maxBarThickness: 26 },
-        { type: 'bar', label: 'Other', data: tr.map((x) => Math.max(0, num(x.orders) - num(x.completed) - num(x.cancelled))), backgroundColor: '#2B3B60', borderRadius: 4, stack: 'o', yAxisID: 'y', maxBarThickness: 26 },
-        { type: 'line', label: 'GMV ₹', data: col('gmv'), borderColor: CH.red, backgroundColor: CH.red, pointRadius: 2.5, pointHoverRadius: 5, borderWidth: 2, tension: .35, yAxisID: 'y1' },
-      ],
-    },
-    options: {
-      animation: anim, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
-      plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, pointStyle: 'rectRounded', padding: 14 } }, tooltip: { ...tooltip, callbacks: { label: (c) => ` ${c.dataset.label}: ${c.dataset.yAxisID === 'y1' ? rupees(c.raw) : c.raw}` } } },
-      scales: {
-        x: { stacked: true, grid: { display: false }, border: { display: false } },
-        y: { stacked: true, beginAtZero: true, grid: { color: CH.grid }, border: { display: false }, ticks: { precision: 0 } },
-        y1: { position: 'right', beginAtZero: true, grid: { display: false }, border: { display: false }, ticks: { callback: (v) => '₹' + (v >= 1000 ? Math.round(v / 1000) + 'k' : v) } },
-      },
-    },
-  });
-  const active = num(st.pending) + num(st.accepted) + num(st.in_transit) + num(st.scheduled);
-  chart($('#c_status'), {
-    type: 'doughnut',
-    data: { labels: ['Delivered', 'Cancelled', 'Active'], datasets: [{ data: stTotal ? [num(st.completed), num(st.cancelled), active] : [1], backgroundColor: stTotal ? [CH.blue, CH.redSoft, CH.amber] : ['#1F2B45'], borderWidth: 0, hoverOffset: 4 }] },
-    options: { animation: anim, maintainAspectRatio: false, cutout: '74%', plugins: { legend: { display: false }, tooltip: stTotal ? tooltip : { enabled: false } } },
-  });
-  const hrs = d.hours_today || Array(24).fill(0);
-  chart($('#c_hours'), {
-    type: 'bar',
-    data: { labels: hrs.map((_, h) => (h % 12 || 12) + (h < 12 ? 'a' : 'p')), datasets: [{ label: 'Orders', data: hrs, backgroundColor: hrs.map((v) => (v && v === Math.max(...hrs) ? CH.red : CH.blue)), borderRadius: 3, maxBarThickness: 14 }] },
-    options: { animation: anim, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip }, scales: { x: { grid: { display: false }, border: { display: false }, ticks: { maxRotation: 0, autoSkip: true, autoSkipPadding: 6 } }, y: { beginAtZero: true, grid: { color: CH.grid }, border: { display: false }, ticks: { precision: 0 } } } },
-  });
+  const keepMap = quiet && $('#dmap');
+  el.innerHTML = html;
+  if (keepMap) $('#dmap').replaceWith(keepMap); // refresh numbers without rebuilding the map
+  else { S.dmap = makeMap($('#dmap'), 11); S.dlayer = null; }
+  $$('[data-o]', el).forEach((x) => (x.onclick = () => openOrder(x.dataset.o)));
+  wireTips(el);
+  $$('[data-call]', el).forEach((x) => (x.onclick = async () => (await followUp(x.dataset.call)) && PAGES.dashboard(el, true).catch(fail)));
+  $$('[data-jump]', el).forEach((x) => (x.onclick = (e) => { e.preventDefault(); $('#missed').scrollIntoView({ behavior: 'smooth', block: 'center' }); }));
+  dayChart($('#c_trend'), tr.map((x) => [x.day, num(x.completed), num(x.cancelled), Math.max(0, num(x.orders) - num(x.completed) - num(x.cancelled))]), quiet);
   const live = await liveData();
   S.dlayer = paintMap(S.dmap, live, S.dlayer).layer;
   setTimeout(() => S.dmap?.invalidateSize(), 50);
 };
+// days: [[yyyy-mm-dd, delivered, cancelled, open], ...]
+function dayChart(el, days, quiet) {
+  const set = (label, i, c) => ({ label, data: days.map((x) => x[i]), backgroundColor: c, borderRadius: 4, stack: 'o', maxBarThickness: 28 });
+  return chart(el, {
+    type: 'bar',
+    data: { labels: days.map((x) => new Date(x[0] + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })), datasets: [set('Delivered', 1, fade('#34D399', '#059669')), set('Cancelled', 2, fade('#FDBA74', '#F97316')), set('Running', 3, fade('#7DD3FC', '#0EA5E9'))] },
+    options: { animation: quiet ? false : { duration: 500 }, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false }, tooltip },
+      scales: { x: { stacked: true, grid: { display: false }, border: { display: false }, ticks: { maxRotation: 0, autoSkipPadding: 10 } }, y: { stacked: true, beginAtZero: true, grid: { color: CH.grid }, border: { display: false }, ticks: { precision: 0 } } } },
+  });
+}
+
+/* ---------- reports ---------- */
+S.rep = { days: 30 };
+PAGES.reports = async (el) => {
+  const today = istDay(Date.now()), R = S.rep;
+  const from = R.from || istDay(Date.now() - (R.days - 1) * DAY), to = R.to || today;
+  const span = Math.round((new Date(to) - new Date(from)) / DAY) + 1;
+  const start = istStart(from), end = new Date(new Date(istStart(to)).getTime() + DAY).toISOString(), prev = new Date(new Date(start).getTime() - span * DAY).toISOString();
+  const rows = realOnly(await all(() => sb.from('orders').select('id,status,created_at,accepted_at,completed_at,cancellation_reason,cancelled_by,estimated_fare,final_fare,discount,platform_fee,driver_earning,payment_method,pickup_address,dropoff_address,estimated_distance_km,vehicle_type_id,driver_id,driver_name,customer_id,customers(first_name,last_name,phone)').gte('created_at', prev).lt('created_at', end).order('created_at', { ascending: false }).order('id')));
+  const now = rows.filter((o) => new Date(o.created_at) >= new Date(start)), old = rows.filter((o) => new Date(o.created_at) < new Date(start));
+  const fare = (o) => num(o.final_fare ?? o.estimated_fare), sum = (l, f) => l.reduce((a, o) => a + f(o), 0);
+  const sums = (l) => { const done = l.filter((o) => o.status === 'completed'), w = l.filter((o) => o.accepted_at).map((o) => (new Date(o.accepted_at) - new Date(o.created_at)) / 6e4).sort((a, b) => a - b);
+    return { n: l.length, done: done.length, gmv: sum(done, fare), fee: sum(done, (o) => num(o.platform_fee)), nodrv: l.filter((o) => o.cancellation_reason === 'no_driver_found').length, wait: w.length ? w[Math.floor(w.length / 2)] : null }; };
+  const a = sums(now), b = sums(old);
+  const was = (v) => 'before: ' + v;
+  const byDay = new Map(Array.from({ length: Math.min(span, 400) }, (_, i) => { const d = istDay(new Date(start).getTime() + i * DAY + 36e5); return [d, [d, 0, 0, 0]]; }));
+  for (const o of now) { const d = byDay.get(istDay(o.created_at)); if (d) d[o.status === 'completed' ? 1 : o.status === 'cancelled' ? 2 : 3]++; }
+  const hours = Array(24).fill(0);
+  for (const o of now) hours[Number(new Date(o.created_at).toLocaleString('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }))]++;
+  const drv = new Map();
+  for (const o of now) if (o.driver_id) { const x = drv.get(o.driver_id) || { id: o.driver_id, name: o.driver_name || 'Driver', n: 0, done: 0, earn: 0, fee: 0 }; x.n++; if (o.status === 'completed') { x.done++; x.earn += num(o.driver_earning); x.fee += num(o.platform_fee); } drv.set(o.driver_id, x); }
+  const lost = tally(now.filter((o) => o.status === 'cancelled'), reason);
+  const veh = tally(now, (o) => S.vtypes[o.vehicle_type_id] || 'Other');
+  $('#psub').textContent = `${new Date(from + 'T00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} to ${new Date(to + 'T00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  const box = (title, sub, body) => `<div class="card"><div class="ch"><div><h3>${title}</h3>${sub ? `<div class="cs">${sub}</div>` : ''}</div></div>${body}</div>`;
+  const none = '<div class="empty small">Nothing in these dates</div>';
+  el.innerHTML = `
+  <div class="toolbar"><div class="tabs">${[[7, '7 days'], [30, '30 days'], [90, '90 days']].map(([n, l]) => `<button class="tab ${!R.from && R.days === n ? 'on' : ''}" data-n="${n}">${l}</button>`).join('')}</div>
+    <input class="input" type="date" id="rf" aria-label="From date" value="${from}" max="${today}"><span class="muted">to</span><input class="input" type="date" id="rt" aria-label="To date" value="${to}" max="${today}">
+    <div class="grow"></div>${S.testIds?.size ? '<span class="small muted">Test accounts left out</span>' : ''}<button class="btn" id="rcsv">${ico('down', 15)} Download for Excel</button></div>
+  <div class="grid kpis">
+    ${[['orders', 'Bookings', a.n, was(b.n)], ['check', 'Delivered', `${a.done}<small> ${a.n ? Math.round((a.done / a.n) * 100) : 0}%</small>`, was(b.done)], ['rupee', 'Delivered fares', rupees(a.gmv), was(rupees(b.gmv))], ['bank', 'JURTO earnings', rupees(a.fee), was(rupees(b.fee))], ['drivers', 'No driver found', a.nodrv, was(b.nodrv)]].map(([ic, l, v, f]) => `<div class="card kpi"><span class="lbl">${l}</span><span class="ki">${ico(ic, 20)}</span><div class="kb"><div><div class="val">${v}</div><span class="delta flat">${f}</span></div></div></div>`).join('')}
+  </div>
+  <div class="grid two" style="margin-top:16px">
+    ${box('Orders by day', `“Before” above means the ${span} days before these dates`, '<div class="chartbox tall"><canvas id="r_days" role="img" aria-label="Orders by day"></canvas></div>')}
+    ${box('What happens to bookings', a.wait != null ? `A driver usually accepts in ${a.wait < 1 ? 'under 1 minute' : Math.round(a.wait) + ' min'}` : '', now.length ? flow(now) + (lost.length ? `<div class="sub-h">Why orders were cancelled</div>${bars(lost.slice(0, 7), CH.cancel)}` : '') : none)}
+  </div>
+  <div class="grid two even" style="margin-top:16px">
+    ${box('Bookings by vehicle', '', veh.length ? bars(veh, CH.blue, 'cool') : none)}
+    ${box('Bookings by hour', 'When customers book, India time', '<div class="chartbox" style="height:200px"><canvas id="r_hours" role="img" aria-label="Bookings by hour"></canvas></div>')}
+  </div>
+  <div class="card" style="margin-top:16px"><div class="ch"><div><h3>Drivers</h3><div class="cs">Trips and money in these dates</div></div></div>
+    ${drv.size ? `<div class="tbl-wrap" style="border:0"><table><thead><tr><th>Driver</th><th class="right">Trips taken</th><th class="right">Delivered</th><th class="right">Driver earned</th><th class="right">JURTO earned</th></tr></thead><tbody>${[...drv.values()].sort((x, z) => z.done - x.done || z.n - x.n).map((x) => `<tr class="row" data-d="${x.id}"><td><b>${esc(x.name)}</b></td><td class="right">${x.n}</td><td class="right">${x.done}</td><td class="right">${rupees(x.earn)}</td><td class="right">${rupees(x.fee)}</td></tr>`).join('')}</tbody></table></div>` : none}</div>`;
+  $$('[data-n]', el).forEach((x) => (x.onclick = () => { S.rep = { days: Number(x.dataset.n) }; route(); }));
+  for (const id of ['rf', 'rt']) $('#' + id).onchange = () => { const f = $('#rf').value, t2 = $('#rt').value; if (!f || !t2) return; if (f > t2) return toast('The first date must be before the last date', 'bad'); S.rep = { from: f, to: t2 }; route(); };
+  $$('tr[data-d]', el).forEach((x) => (x.onclick = () => openDriver(x.dataset.d)));
+  $('#rcsv').onclick = () => ordersCsv(now, 'report');
+  dayChart($('#r_days'), [...byDay.values()]);
+  chart($('#r_hours'), { type: 'bar', data: { labels: hours.map((_, h) => (h % 12 || 12) + (h < 12 ? ' am' : ' pm')), datasets: [{ label: 'Bookings', data: hours, backgroundColor: fade('#818CF8', '#4338CA'), borderRadius: 3, maxBarThickness: 16 }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip }, scales: { x: { grid: { display: false }, border: { display: false }, ticks: { maxRotation: 0, autoSkipPadding: 12 } }, y: { beginAtZero: true, grid: { color: CH.grid }, border: { display: false }, ticks: { precision: 0 } } } } });
+};
+const ordersCsv = (rows, file) => saveCsv(file, ['Order', 'Booked', 'Status', 'Customer', 'Phone', 'Pickup', 'Drop', 'Vehicle', 'Km', 'Driver', 'Fare', 'Discount', 'JURTO earnings', 'Driver earning', 'Payment', 'Cancel reason'],
+  rows.map((o) => [shortId(o.id), new Date(o.created_at).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata' }), STATUS[o.status] || o.status, name(o.customers), o.customers?.phone, o.pickup_address, o.dropoff_address, S.vtypes[o.vehicle_type_id], o.estimated_distance_km, o.driver_name, o.final_fare ?? o.estimated_fare, o.discount, o.platform_fee, o.driver_earning, o.payment_method, o.status === 'cancelled' ? reason(o) : '']));
 
 /* ---------- live dispatch ---------- */
 S.ld = { tab: 'drivers', f: 'active', q: '', sel: null, follow: false, data: null };
@@ -910,41 +1068,47 @@ function orderTable(rows) {
       <td><div class="route small"><div class="p">${esc(o.pickup_address)}</div><div class="d">${esc(o.dropoff_address)}</div></div></td>
       <td class="nowrap small">${esc(S.vtypes[o.vehicle_type_id] || '—')}</td>
       <td class="right strong nowrap">${rupees(o.final_fare ?? o.estimated_fare)}${o.payment_method ? `<div class="small muted">${esc(o.payment_method)}</div>` : ''}</td>
-      <td>${chip(o.status)}</td></tr>`).join('')}
+      <td>${chip(o.status)}${o.status === 'cancelled' ? `<div class="small muted" style="margin-top:4px">${esc(reason(o))}</div>` : ''}</td></tr>`).join('')}
   </tbody></table></div>`;
 }
 function wireOrderRows(el) { $$('tr[data-o]', el).forEach((r) => (r.onclick = () => openOrder(r.dataset.o))); }
 
 S.ordersTab = 'all';
+S.ordersDays = '';
+S.ordersVt = '';
 PAGES.orders = async (el, quiet) => {
-  const tab = S.ordersTab;
-  let qy = sb.from('orders').select('id,status,created_at,estimated_fare,final_fare,payment_method,pickup_address,dropoff_address,vehicle_type_id,cancellation_reason,customers(first_name,last_name,phone)').order('created_at', { ascending: false }).limit(300);
-  if (tab === 'live') qy = qy.in('status', ['pending', 'accepted', 'in_transit']);
-  else if (tab !== 'all') qy = qy.eq('status', tab);
-  const rows = await q(qy);
-  const term = (S.ordersQ || '').toLowerCase();
-  const shown = term ? rows.filter((o) => [o.id, o.pickup_address, o.dropoff_address, name(o.customers), o.customers?.phone].join(' ').toLowerCase().includes(term)) : rows;
+  if (quiet && document.activeElement?.closest('.toolbar')) return; // do not redraw under someone who is typing
+  const tab = S.ordersTab, find = await orderFilter(S.ordersQ || '');
+  const make = () => {
+    let x = sb.from('orders').select('id,status,created_at,estimated_fare,final_fare,discount,platform_fee,driver_earning,estimated_distance_km,driver_name,payment_method,pickup_address,dropoff_address,vehicle_type_id,cancellation_reason,customers(first_name,last_name,phone)').order('created_at', { ascending: false }).order('id');
+    if (tab === 'live') x = x.in('status', ['pending', 'accepted', 'in_transit']);
+    else if (tab !== 'all') x = x.eq('status', tab);
+    if (S.ordersDays) x = x.gte('created_at', daysAgo(Number(S.ordersDays) - 1));
+    if (S.ordersVt) x = x.eq('vehicle_type_id', S.ordersVt);
+    if (find) x = x.or(find);
+    return x;
+  };
+  const rows = await q(make().limit(300));
   const tabs = [['all', 'All'], ['live', 'Live'], ['scheduled', 'Scheduled'], ['completed', 'Delivered'], ['cancelled', 'Cancelled']];
-  const by = (st) => rows.filter((o) => (Array.isArray(st) ? st.includes(o.status) : o.status === st));
-  const done = by('completed');
+  const opt = (v, l, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`;
   el.innerHTML = `
-  ${tab === 'all' ? stats([
-    ['activity', 'amber', 'Live now', by(['pending', 'accepted', 'in_transit']).length, `${by('pending').length} finding a driver`],
-    ['check', 'green', 'Delivered', done.length, rupees(done.reduce((a, o) => a + num(o.final_fare ?? o.estimated_fare), 0)) + ' in fares'],
-    ['xc', 'red', 'Cancelled', by('cancelled').length, rows.length ? Math.round((by('cancelled').length / rows.length) * 100) + '% of orders' : ''],
-    ['orders', 'blue', 'Scheduled', by('scheduled').length, 'booked for later'],
-  ]) : ''}
   <div class="toolbar">
     <div class="tabs">${tabs.map(([k, l]) => `<button class="tab ${tab === k ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</div>
+    <select class="input" id="od" aria-label="Dates">${[['', 'Any date'], ['1', 'Today'], ['7', 'Last 7 days'], ['30', 'Last 30 days']].map(([v, l]) => opt(v, l, S.ordersDays)).join('')}</select>
+    <select class="input" id="ov" aria-label="Vehicle">${opt('', 'All vehicles', S.ordersVt)}${(S.vtypeRows || []).filter((v) => v.is_active).map((v) => opt(v.id, v.type_name, S.ordersVt)).join('')}</select>
     <div class="grow"></div>
-    ${searchBox('oq', 'Search order ID, phone, address', S.ordersQ)}
+    ${searchBox('oq', 'Order, phone, address, driver', S.ordersQ)}
+    <button class="btn" id="ocsv">${ico('down', 15)} Excel</button>
   </div>
-  <div class="tbl-wrap">${orderTable(shown)}</div>
-  <p class="small dim">Showing the latest ${rows.length} orders.</p>`;
-  $('#psub').textContent = `${shown.length} orders`;
+  <div class="tbl-wrap">${orderTable(rows)}</div>
+  <p class="small dim">${rows.length === 300 ? 'Showing the latest 300. The Excel download has all of them.' : ''}</p>`;
+  $('#psub').textContent = `${rows.length}${rows.length === 300 ? '+' : ''} orders`;
   $$('.tab', el).forEach((b) => (b.onclick = () => { S.ordersTab = b.dataset.t; PAGES.orders(el); }));
+  $('#od').onchange = (e) => { S.ordersDays = e.target.value; PAGES.orders(el); };
+  $('#ov').onchange = (e) => { S.ordersVt = e.target.value; PAGES.orders(el); };
+  $('#ocsv').onclick = async () => { try { ordersCsv(await all(make), 'orders'); } catch (e) { fail(e); } };
   const oq = $('#oq');
-  oq.oninput = debounce(() => { S.ordersQ = oq.value; PAGES.orders(el).then(() => { const n = $('#oq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }); }, 300);
+  oq.oninput = debounce(() => { S.ordersQ = oq.value; PAGES.orders(el).then(() => { const n = $('#oq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }).catch(fail); }, 350);
   wireOrderRows(el);
 };
 
@@ -975,7 +1139,7 @@ async function openOrder(id) {
         <div class="d">${esc(o.dropoff_address)}</div></div>
         <div class="mapbox" id="omap" style="height:200px;margin-top:12px"></div></div>
       <div class="sec"><h4>Timeline</h4><div class="timeline">${tl.map(([l, ts, st]) => `<div class="tl ${st === 'bad' ? 'bad' : ts ? 'done' : ''}"><i></i><b>${esc(l)}</b><span>${ts ? fmtDate(ts) : '—'}</span></div>`).join('')}</div>
-        ${o.cancellation_reason ? `<div class="small" style="margin-top:6px">Reason: <b>${esc(o.cancellation_reason)}</b></div>` : ''}</div>
+        ${o.cancellation_reason ? `<div class="small" style="margin-top:6px">Reason: <b>${esc(reason(o))}</b></div>` : ''}</div>
       <div class="grid" style="grid-template-columns:1fr 1fr">
         <div class="sec"><h4>Customer</h4><div class="who" style="cursor:pointer" id="ocust"><span class="avatar">${initial(o.customers)}</span><div><b>${esc(name(o.customers))}</b><small><a href="tel:${esc(o.customers?.phone)}">${esc(o.customers?.phone || '')}</a></small></div></div>
           ${o.receiver_name || o.receiver_phone ? `<div class="small muted" style="margin-top:10px">Receiver: ${esc(o.receiver_name || '')} <a href="tel:${esc(o.receiver_phone)}">${esc(o.receiver_phone || '')}</a></div>` : ''}</div>
@@ -985,7 +1149,7 @@ async function openOrder(id) {
       <div class="sec"><h4>Fare</h4><div class="fare">
         <div><span class="muted">${esc(S.vtypes[o.vehicle_type_id] || 'Vehicle')} · ${num(o.estimated_distance_km).toFixed(1)} km</span><span>${rupees2(o.estimated_fare)}</span></div>
         ${num(o.waiting_charge) ? `<div><span class="muted">Waiting charge</span><span>${rupees2(o.waiting_charge)}</span></div>` : ''}
-        ${num(o.discount) ? `<div><span class="muted">Discount${o.promo_code ? ' (' + esc(o.promo_code) + ')' : ''}${num(o.coins_used) ? ' incl. ' + num(o.coins_used) + ' coins' : ''}</span><span style="color:#86EFAC">− ${rupees2(o.discount)}</span></div>` : ''}
+        ${num(o.discount) ? `<div><span class="muted">Discount${o.promo_code ? ' (' + esc(o.promo_code) + ')' : ''}${num(o.coins_used) ? ' incl. ' + num(o.coins_used) + ' coins' : ''}</span><span style="color:var(--pos)">− ${rupees2(o.discount)}</span></div>` : ''}
         <div class="tot"><span>Customer pays</span><span>${rupees2(o.payable_fare ?? fare)}</span></div>
         ${o.platform_fee != null ? `<div class="small"><span class="muted">JURTO commission (${num(o.commission_percent)}%)</span><span>${rupees2(o.platform_fee)}</span></div><div class="small"><span class="muted">Driver earning</span><span>${rupees2(o.driver_earning)}</span></div>` : ''}
         <div class="small"><span class="muted">Payment</span><span>${esc(o.payment_method || '—')} ${o.is_paid ? chip('ok', 'Paid') : o.payment_method === 'cash' ? '' : chip('grey', 'Unpaid')}</span></div>
@@ -1003,7 +1167,7 @@ async function openOrder(id) {
     if (o.pickup_lat != null) { const p = [num(o.pickup_lat), num(o.pickup_lng)]; pts.push(p); L.marker(p, { icon: stopIcon('pick') }).addTo(m); }
     for (const s of stops) if (s.lat != null) pts.push([num(s.lat), num(s.lng)]);
     if (o.dropoff_lat != null) { const d = [num(o.dropoff_lat), num(o.dropoff_lng)]; pts.push(d); L.marker(d, { icon: stopIcon('drop') }).addTo(m); }
-    if (pts.length > 1) { L.polyline(pts, { color: '#60A5FA', weight: 3, opacity: .7 }).addTo(m); m.fitBounds(L.latLngBounds(pts).pad(0.3)); }
+    if (pts.length > 1) { L.polyline(pts, { color: '#4F46E5', weight: 4, opacity: .85 }).addTo(m); m.fitBounds(L.latLngBounds(pts).pad(0.3)); }
     setTimeout(() => m.invalidateSize(), 300);
     if (o.customers) $('#ocust').onclick = () => openCustomer(o.customers.id);
     if (o.drivers) $('#odrv').onclick = () => openDriver(o.drivers.id);
@@ -1027,7 +1191,7 @@ async function openOrder(id) {
 /* ---------- drivers ---------- */
 S.drvTab = 'all';
 async function driverBalances() {
-  const rows = await q(sb.from('driver_wallet_ledger').select('driver_id,amount').limit(20000));
+  const rows = await all(() => sb.from('driver_wallet_ledger').select('driver_id,amount').order('id'), 1e6);
   const m = {};
   for (const r of rows) m[r.driver_id] = (m[r.driver_id] || 0) + num(r.amount);
   return m;
@@ -1071,7 +1235,7 @@ PAGES.drivers = async (el) => {
         <td class="small">${v ? `<b class="mono">${esc((v.registration_number || '').toUpperCase())}</b><div class="muted">${esc(S.vtypes[v.vehicle_type_id] || '')}</div>` : '<span class="dim">No vehicle</span>'}</td>
         <td>${!d.is_active ? chip('no', 'Blocked') : !d.is_verified ? chip('pending', 'Not verified') : d.is_online ? chip('ok', 'Online') : chip('grey', 'Offline')}${pend ? ` <span class="chip pending">${pend} docs</span>` : ''}</td>
         <td class="right">${num(d.total_rides)}</td><td class="right"><span class="star">★</span> ${num(d.rating).toFixed(1)}</td>
-        <td class="right strong" style="color:${b < 0 ? 'var(--red2)' : b > 0 ? '#86EFAC' : 'inherit'}">${b < 0 ? '−' : ''}${rupees(Math.abs(b))}</td>
+        <td class="right strong" style="color:${b < 0 ? 'var(--red2)' : b > 0 ? 'var(--pos)' : 'inherit'}">${b < 0 ? '−' : ''}${rupees(Math.abs(b))}</td>
         <td class="small muted nowrap">${fmtDate(d.created_at)}</td></tr>`;
     }).join('')}</tbody></table>` : empty('drivers', 'No drivers here')}</div>`;
   $('#psub').textContent = `${counts.online} online · ${counts.verify} to verify`;
@@ -1163,6 +1327,7 @@ async function openDriver(id) {
           ${d.is_verified ? '<button class="btn" id="dunverify">Remove verification</button>' : '<button class="btn good" id="dverify">✓ Approve driver</button>'}
           ${d.is_active ? '<button class="btn bad" id="dblock">Block</button>' : '<button class="btn good" id="dunblock">Unblock</button>'}
         </div></div>
+      <div class="sec" id="dride"></div>
       <div class="sec"><h4>Documents</h4>${docs.length ? `<div class="docs">${docs.map((x, i) => `<div class="doc">
           <div class="img" data-img="${esc(urls[i])}" style="${urls[i] ? `background-image:url('${esc(urls[i])}')` : ''}">${urls[i] ? '' : 'No file'}</div>
           <div class="meta"><b class="small">${esc(DOC_LABEL[x.document_type] || x.document_type)}</b>${chip(x.status === 'approved' ? 'ok' : x.status === 'rejected' || x.status === 'expired' ? 'no' : 'pending', x.status)}
@@ -1171,7 +1336,7 @@ async function openDriver(id) {
       <div class="sec"><h4>Wallet</h4>
         <div style="display:flex;align-items:center;gap:12px"><div style="font-size:26px;font-weight:900;color:${bal < 0 ? 'var(--red2)' : 'inherit'}">${bal < 0 ? '−' : ''}${rupees2(Math.abs(bal))}</div><span class="muted small">${bal < 0 ? 'owes JURTO (cash commission)' : 'payable to driver'}</span><span class="grow" style="flex:1"></span><button class="btn sm" id="dadj">Adjust</button></div>
         ${bank ? `<div class="small muted" style="margin-top:8px">Payout to: ${esc(bank.account_holder || '')} ${bank.upi_id ? '· UPI ' + esc(bank.upi_id) : ''} ${bank.account_number ? '· A/c ••' + esc(String(bank.account_number).slice(-4)) + ' ' + esc(bank.ifsc || '') : ''}</div>` : ''}
-        <div style="margin-top:10px;max-height:240px;overflow:auto">${ledger.slice(0, 40).map((r) => `<div class="small" style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span class="muted nowrap">${fmtDate(r.created_at)}</span><span class="grow ellipsis" style="flex:1">${esc(r.note || r.entry_type)}</span><b style="color:${num(r.amount) < 0 ? 'var(--red2)' : '#86EFAC'}">${num(r.amount) < 0 ? '−' : '+'}${rupees2(Math.abs(num(r.amount)))}</b></div>`).join('') || '<span class="muted small">No wallet entries</span>'}</div></div>
+        <div style="margin-top:10px;max-height:240px;overflow:auto">${ledger.slice(0, 40).map((r) => `<div class="small" style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span class="muted nowrap">${fmtDate(r.created_at)}</span><span class="grow ellipsis" style="flex:1">${esc(r.note || r.entry_type)}</span><b style="color:${num(r.amount) < 0 ? 'var(--red2)' : 'var(--pos)'}">${num(r.amount) < 0 ? '−' : '+'}${rupees2(Math.abs(num(r.amount)))}</b></div>`).join('') || '<span class="muted small">No wallet entries</span>'}</div></div>
       <div class="sec"><h4>Recent trips</h4>${trips.length ? trips.map((o) => `<div class="small" style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer" data-o="${o.id}"><b class="mono">#${shortId(o.id)}</b><span class="muted">${fmtDate(o.created_at)}</span><span style="flex:1"></span>${chip(o.status)}<b>${rupees(o.final_fare ?? o.estimated_fare)}</b></div>`).join('') : '<span class="muted small">No trips yet</span>'}</div>`;
     const reload = () => { openDriver(id); if (S.route === 'drivers') PAGES.drivers($('#page')); };
     const upd = async (patch, msg) => { try { await q(sb.from('drivers').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id)); toast(msg, 'ok'); reload(); } catch (e) { fail(e); } };
@@ -1198,6 +1363,7 @@ async function openDriver(id) {
       try { await q(sb.from('driver_documents').update({ status: b.dataset.st, verified_at: ok ? new Date().toISOString() : null, reject_reason: ok ? null : v.reason, checked_by: 'admin', ...(dated ? { expiry_date: v.expiry || null } : {}) }).eq('id', b.dataset.doc)); toast('Document ' + b.dataset.st, 'ok'); reload(); } catch (e) { fail(e); }
     }));
     $$('[data-img]', body).forEach((x) => x.dataset.img && (x.onclick = () => lightbox(x.dataset.img)));
+    ridePermission(id, d);
     $$('[data-o]', body).forEach((x) => (x.onclick = () => openOrder(x.dataset.o)));
     $('#dadj').onclick = async () => {
       const v = await ask({ title: 'Adjust driver wallet', text: 'Use + to credit the driver, − to debit. Every change is kept in the ledger.',
@@ -1211,6 +1377,24 @@ async function openDriver(id) {
     };
   } catch (e) { body.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
+// Ride permission: which ride the driver's vehicle may take. Only after police verification.
+async function ridePermission(driverId, d) {
+  const box = $('#dride');
+  const rides = (S.vtypeRows || []).filter((v) => v.service === 'ride');
+  if (!box || !rides.length) return box && box.remove();
+  const { data: vs, error } = await sb.from('vehicles').select('id,registration_number,vehicle_type_id,ride_type_id,is_active').eq('driver_id', driverId);
+  if (error) return box.remove();
+  box.innerHTML = `<h4>Rides (passengers)</h4>
+    <div class="small muted" style="margin-bottom:8px">Give ride permission only after police verification. The vehicle keeps getting delivery orders too.</div>
+    ${(vs || []).map((v) => `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><b class="mono">${esc((v.registration_number || '').toUpperCase())}</b><span class="muted small">${esc(S.vtypes[v.vehicle_type_id] || '')}</span><span style="flex:1"></span>
+      <select class="cell-in" data-ride="${esc(v.id)}" style="width:auto"><option value="">No rides</option>${rides.map((r) => `<option value="${esc(r.id)}" ${r.id === v.ride_type_id ? 'selected' : ''}>${esc(r.type_name)}</option>`).join('')}</select></div>`).join('') || '<span class="muted small">No vehicle</span>'}`;
+  $$('[data-ride]', box).forEach((sel) => (sel.onchange = async () => {
+    const to = sel.value || null;
+    if (to && !d.is_verified) { toast('Approve the driver first', 'bad'); sel.value = ''; return; }
+    if (to && !(await ask({ title: 'Allow passenger rides?', text: `${name(d)} will get ${S.vtypes[to]} requests on this vehicle. Confirm the police verification is done.`, ok: 'Allow rides' }))) { ridePermission(driverId, d); return; }
+    try { await q(sb.from('vehicles').update({ ride_type_id: to }).eq('id', sel.dataset.ride)); toast(to ? '✓ Ride permission given' : 'Ride permission removed', 'ok'); } catch (e) { fail(e); ridePermission(driverId, d); }
+  }));
+}
 function lightbox(src) {
   const lb = document.createElement('div');
   lb.className = 'lightbox';
@@ -1220,25 +1404,30 @@ function lightbox(src) {
 }
 
 /* ---------- customers ---------- */
+S.custTab = 'all';
 PAGES.customers = async (el) => {
-  const rows = await q(sb.from('customers').select('id,first_name,last_name,phone,email,is_active,total_rides,created_at,referred_by_code').order('created_at', { ascending: false }).limit(1000));
+  const [rows, orders] = await Promise.all([
+    all(() => sb.from('customers').select('id,first_name,last_name,phone,email,is_active,created_at,referred_by_code').order('created_at', { ascending: false }).order('id')),
+    all(() => sb.from('orders').select('customer_id,status,created_at').order('created_at', { ascending: false }).order('id')),
+  ]);
+  const by = {};
+  for (const o of orders) { const x = (by[o.customer_id] ||= { n: 0, done: 0, last: o.created_at }); x.n++; if (o.status === 'completed') x.done++; }
+  const at = (c) => by[c.id] || { n: 0, done: 0, last: null };
+  const TABS = { all: ['All', () => true], fresh: ['New this week', (c) => new Date(c.created_at) > weekAgo()], never: ['Never booked', (c) => !at(c).n], lost: ['Booked, never delivered', (c) => at(c).n && !at(c).done], repeat: ['Repeat', (c) => at(c).done > 1], blocked: ['Blocked', (c) => !c.is_active] };
   const term = (S.custQ || '').toLowerCase();
-  const shown = term ? rows.filter((c) => [name(c), c.phone, c.email].join(' ').toLowerCase().includes(term)) : rows;
+  const shown = rows.filter(TABS[S.custTab][1]).filter((c) => !term || [name(c), c.phone, c.email].join(' ').toLowerCase().includes(term));
   el.innerHTML = `
-  ${stats([
-    ['customers', 'blue', 'Customers', rows.length, 'all sign-ups'],
-    ['activity', 'green', 'New this week', rows.filter((c) => new Date(c.created_at) > weekAgo()).length, 'joined in the last 7 days'],
-    ['orders', 'violet', 'Have booked', rows.filter((c) => num(c.total_rides) > 0).length, rows.length ? Math.round((rows.filter((c) => num(c.total_rides) > 0).length / rows.length) * 100) + '% of customers' : ''],
-    ['xc', 'grey', 'Blocked', rows.filter((c) => !c.is_active).length, ''],
-  ])}
-  <div class="toolbar"><div class="grow"></div>${searchBox('cq', 'Name, phone, email', S.custQ)}</div>
-  <div class="tbl-wrap">${shown.length ? `<table><thead><tr><th>Customer</th><th>Email</th><th class="right">Bookings</th><th>Status</th><th>Joined</th></tr></thead><tbody>
-    ${shown.map((c) => `<tr class="row" data-c="${c.id}"><td><div class="who"><span class="avatar">${initial(c)}</span><div><b>${esc(name(c))}</b><small>${esc(c.phone || '')}</small></div></div></td>
-      <td class="small muted">${esc(c.email || '')}</td><td class="right">${num(c.total_rides)}</td><td>${c.is_active ? chip('ok', 'Active') : chip('no', 'Blocked')}</td><td class="small muted nowrap">${fmtDate(c.created_at)}</td></tr>`).join('')}
-  </tbody></table>` : empty('customers', 'No customers')}</div>`;
-  $('#psub').textContent = `${rows.length} customers`;
+  <div class="toolbar"><div class="tabs">${Object.entries(TABS).map(([k, [l, f]]) => `<button class="tab ${S.custTab === k ? 'on' : ''}" data-t="${k}">${l}<span class="c">${rows.filter(f).length}</span></button>`).join('')}</div>
+    <div class="grow"></div>${searchBox('cq', 'Name, phone, email', S.custQ)}<button class="btn" id="ccsv">${ico('down', 15)} Excel</button></div>
+  <div class="tbl-wrap">${shown.length ? `<table><thead><tr><th>Customer</th><th>Email</th><th class="right">Booked</th><th class="right">Delivered</th><th>Last booking</th><th>Status</th><th>Joined</th></tr></thead><tbody>
+    ${shown.slice(0, 500).map((c) => `<tr class="row" data-c="${c.id}"><td><div class="who"><span class="avatar">${esc(initial(c))}</span><div><b>${esc(name(c))}</b><small>${esc(c.phone || '')}</small></div></div></td>
+      <td class="small muted">${esc(c.email || '')}</td><td class="right">${at(c).n}</td><td class="right">${at(c).done}</td><td class="small muted nowrap">${at(c).last ? ago(at(c).last) : 'Not yet'}</td><td>${c.is_active ? chip('ok', 'Active') : chip('no', 'Blocked')}</td><td class="small muted nowrap">${fmtDate(c.created_at)}</td></tr>`).join('')}
+  </tbody></table>` : empty('customers', 'No customers here')}</div>${shown.length > 500 ? '<p class="small dim">Showing the first 500. Search to find others.</p>' : ''}`;
+  $('#psub').textContent = `${rows.length} customers · ${rows.filter((c) => at(c).n).length} have booked`;
+  $$('.tab', el).forEach((b) => (b.onclick = () => { S.custTab = b.dataset.t; PAGES.customers(el).catch(fail); }));
+  $('#ccsv').onclick = () => saveCsv('customers', ['Name', 'Phone', 'Email', 'Booked', 'Delivered', 'Last booking', 'Joined', 'Status'], shown.map((c) => [name(c), c.phone, c.email, at(c).n, at(c).done, at(c).last ? istDay(at(c).last) : '', istDay(c.created_at), c.is_active ? 'Active' : 'Blocked']));
   const cq = $('#cq');
-  cq.oninput = debounce(() => { S.custQ = cq.value; PAGES.customers(el).then(() => { const n = $('#cq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }); }, 300);
+  cq.oninput = debounce(() => { S.custQ = cq.value; PAGES.customers(el).then(() => { const n = $('#cq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }).catch(fail); }, 300);
   $$('tr[data-c]', el).forEach((r) => (r.onclick = () => openCustomer(r.dataset.c)));
 };
 async function openCustomer(id) {
@@ -1251,7 +1440,7 @@ async function openCustomer(id) {
       q(sb.from('customer_coin_ledger').select('delta,reason,note,created_at').eq('customer_id', id).order('created_at', { ascending: false }).limit(200)),
     ]);
     $('#dtitle').textContent = name(c);
-    $('#dhead').innerHTML = c.is_active ? chip('ok', 'Active') : chip('no', 'Blocked');
+    $('#dhead').innerHTML = (c.is_active ? chip('ok', 'Active') : chip('no', 'Blocked')) + (S.testIds?.has(id) ? ' ' + chip('grey', 'Test account') : '');
     const wb = wallet.reduce((t, r) => t + num(r.amount), 0), cb = coins.reduce((t, r) => t + num(r.delta), 0);
     const spent = orders.filter((o) => o.status === 'completed').reduce((t, o) => t + num(o.payable_fare ?? o.final_fare ?? o.estimated_fare), 0);
     body.innerHTML = `
@@ -1262,11 +1451,12 @@ async function openCustomer(id) {
           <div class="card kpi"><div class="lbl">JURTO Coins</div><div class="val">🪙 ${cb}</div></div>
         </div>
         <dl class="kv" style="margin-top:12px"><dt>Spent (recent)</dt><dd>${rupees(spent)}</dd><dt>Joined</dt><dd>${fmtDate(c.created_at)}</dd>${c.referred_by_code ? `<dt>Referred by</dt><dd class="mono">${esc(c.referred_by_code)}</dd>` : ''}</dl>
-        <div class="actions" style="margin-top:12px">${c.is_active ? '<button class="btn bad" id="cblock">Block customer</button>' : '<button class="btn good" id="cunblock">Unblock</button>'}</div></div>
+        <div class="actions" style="margin-top:12px">${c.is_active ? '<button class="btn bad" id="cblock">Block customer</button>' : '<button class="btn good" id="cunblock">Unblock</button>'}${S.advanced ? `<button class="btn" id="ctest">${S.testIds.has(id) ? 'Count in reports again' : 'Mark as test account'}</button>` : ''}</div></div>
       <div class="sec"><h4>Bookings</h4>${orders.length ? orders.map((o) => `<div class="small" style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer" data-o="${o.id}"><b class="mono">#${shortId(o.id)}</b><span class="muted">${fmtDate(o.created_at)}</span><span style="flex:1"></span>${chip(o.status)}<b>${rupees(o.payable_fare ?? o.final_fare ?? o.estimated_fare)}</b></div>`).join('') : '<span class="muted small">No bookings</span>'}</div>
       <div class="sec"><h4>Wallet & coins</h4>${[...wallet.map((r) => ({ t: r.created_at, l: r.note || r.entry_type, v: rupees2(r.amount), n: num(r.amount) })), ...coins.map((r) => ({ t: r.created_at, l: '🪙 ' + (r.note || r.reason), v: r.delta + ' coins', n: num(r.delta) }))].sort((a, b) => (a.t < b.t ? 1 : -1)).slice(0, 30)
-        .map((r) => `<div class="small" style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span class="muted nowrap">${fmtDate(r.t)}</span><span style="flex:1" class="ellipsis">${esc(r.l)}</span><b style="color:${r.n < 0 ? 'var(--red2)' : '#86EFAC'}">${r.n > 0 ? '+' : ''}${esc(r.v)}</b></div>`).join('') || '<span class="muted small">Nothing yet</span>'}</div>`;
+        .map((r) => `<div class="small" style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span class="muted nowrap">${fmtDate(r.t)}</span><span style="flex:1" class="ellipsis">${esc(r.l)}</span><b style="color:${r.n < 0 ? 'var(--red2)' : 'var(--pos)'}">${r.n > 0 ? '+' : ''}${esc(r.v)}</b></div>`).join('') || '<span class="muted small">Nothing yet</span>'}</div>`;
     const upd = async (patch, msg) => { try { await q(sb.from('customers').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id)); toast(msg, 'ok'); openCustomer(id); } catch (e) { fail(e); } };
+    $('#ctest') && ($('#ctest').onclick = () => toggleTest(id, !S.testIds.has(id)));
     $('#cblock') && ($('#cblock').onclick = async () => (await ask({ title: 'Block this customer?', text: 'They will not be able to place new bookings.', danger: true, ok: 'Block' })) && upd({ is_active: false }, 'Customer blocked'));
     $('#cunblock') && ($('#cunblock').onclick = () => upd({ is_active: true }, 'Customer unblocked'));
     $$('[data-o]', body).forEach((x) => (x.onclick = () => openOrder(x.dataset.o)));
@@ -1334,34 +1524,50 @@ PAGES.payouts = async (el) => {
 };
 
 /* ---------- pricing ---------- */
+// Same sum as calculate_order_fare() in the database: a straight line between the two nearest fare points.
+function fareAt(pts, km, v) {
+  if (!pts.length) return num(v.base_rate) + Math.max(km - num(v.included_km), 0) * num(v.per_km_rate);
+  const lo = pts.filter((p) => num(p.km) <= km).pop(), hi = pts.find((p) => num(p.km) > km);
+  if (!lo) return num(hi.fare);
+  if (hi) return num(lo.fare) + ((num(hi.fare) - num(lo.fare)) * (km - num(lo.km))) / (num(hi.km) - num(lo.km));
+  const p = pts[pts.length - 2];
+  return p ? num(lo.fare) + ((num(lo.fare) - num(p.fare)) / (num(lo.km) - num(p.km))) * (km - num(lo.km)) : num(lo.fare);
+}
 PAGES.pricing = async (el) => {
-  const [vt, commission] = await Promise.all([
+  const [vt, commission, points] = await Promise.all([
     q(sb.from('vehicle_types').select('*').order('base_rate')),
     q(sb.from('app_settings').select('value').eq('key', 'commission').maybeSingle()),
+    q(sb.from('vehicle_fare_points').select('vehicle_type_id,km,fare').order('km')),
   ]);
   const defPct = num(commission?.value?.percent ?? 15);
-  const cols = [['base_rate', 'Base ₹'], ['included_km', 'Incl. km'], ['per_km_rate', '₹ / km'], ['per_min_rate', '₹ / min'], ['free_minutes', 'Free min'], ['capacity_kg', 'Max kg'], ['commission_percent', 'Commission %']];
-  el.innerHTML = `
-  ${stats([
-    ['drivers', 'blue', 'Vehicle types', vt.length, `${vt.filter((v) => v.is_active).length} active in the app`],
-    ['rupee', 'green', 'Lowest base fare', vt.length ? rupees(Math.min(...vt.map((v) => num(v.base_rate)))) : '—', ''],
-    ['rupee', 'violet', 'Highest base fare', vt.length ? rupees(Math.max(...vt.map((v) => num(v.base_rate)))) : '—', ''],
-    ['bank', 'amber', 'Default commission', defPct + '%', 'change it in Settings'],
-  ])}
-  <div class="card" style="margin-top:16px"><div class="ch"><div><h3>Vehicle fares</h3><div class="cs">Edit a row and press Save · commission blank = default ${defPct}%</div></div></div>
-    <div class="tbl-wrap" style="border:0"><table><thead><tr><th>Vehicle</th>${cols.map((c) => `<th>${c[1]}</th>`).join('')}<th>Active</th><th></th></tr></thead><tbody>
-    ${vt.map((v) => `<tr data-v="${v.id}"><td><b>${esc(v.type_name)}</b><div class="small muted">${esc(v.body_size || '')}</div></td>
-      ${cols.map(([k]) => `<td><input class="cell-in" type="number" step="0.5" name="${k}" value="${v[k] ?? ''}"></td>`).join('')}
-      <td><label class="switch"><input type="checkbox" name="is_active" ${v.is_active ? 'checked' : ''}></label></td>
-      <td><button class="btn sm primary" data-save="${v.id}">Save</button></td></tr>`).join('')}
-    </tbody></table></div>
-    <p class="small muted">Example: a 10 km trip in a vehicle with ₹220 base, 2 km included and ₹20/km costs about ₹220 + 8 × ₹20 = ₹380. New fares apply to new bookings.</p></div>`;
+  const card = (v) => {
+    const pts = points.filter((p) => p.vehicle_type_id === v.id);
+    const own = pts.length ? [] : [['base_rate', 'Base ₹'], ['included_km', 'Km included'], ['per_km_rate', '₹ per km']];
+    const cols = [...own, ['free_minutes', 'Free waiting (min)'], ['per_min_rate', 'Waiting ₹ per min'], ['capacity_kg', 'Max kg'], ['commission_percent', `Commission % (blank = ${defPct})`]];
+    return `<div class="card" data-v="${v.id}" style="margin-bottom:14px"><div class="ch"><div><h3>${esc(v.type_name)}</h3><div class="cs">Customer pays: ${[5, 10, 20].map((k) => `${k} km ${rupees(fareAt(pts, k, v))}`).join(' · ')}</div></div><label class="switch"><input type="checkbox" name="is_active" ${v.is_active ? 'checked' : ''}> In the app</label></div>
+      ${pts.length ? `<div class="sub-h" style="margin-top:0">Fare by distance</div><div class="farebar">${pts.map((p) => `<label>${num(p.km)} km<input class="cell-in" type="number" min="1" step="1" data-km="${p.km}" data-was="${p.fare}" value="${p.fare}"></label>`).join('')}</div><div class="sub-h">Waiting and commission</div>` : ''}
+      <div class="farebar">${cols.map(([k, l]) => `<label>${l}<input class="cell-in" type="number" step="0.5" name="${k}" value="${v[k] ?? ''}"></label>`).join('')}</div>
+      <div class="actions" style="margin-top:14px"><button class="btn sm primary" data-save="${v.id}">Save ${esc(v.type_name)}</button></div></div>`;
+  };
+  const on = vt.filter((v) => v.is_active), off = vt.filter((v) => !v.is_active);
+  $('#psub').textContent = `${on.length} vehicles in the app`;
+  el.innerHTML = `<p class="muted" style="margin:0 0 14px">Between two distances the fare moves up evenly. New fares apply to new bookings only.</p>${on.map(card).join('')}
+    ${off.length ? `<details><summary class="muted" style="cursor:pointer;padding:8px 0">Not in the app (${off.length})</summary>${off.map(card).join('')}</details>` : ''}`;
   $$('[data-save]', el).forEach((b) => (b.onclick = async () => {
-    const tr = b.closest('tr');
-    const patch = {};
-    for (const [k] of cols) { const v = $(`[name="${k}"]`, tr).value; patch[k] = v === '' ? null : Number(v); }
-    patch.is_active = $('[name=is_active]', tr).checked;
-    try { await q(sb.from('vehicle_types').update(patch).eq('id', b.dataset.save)); toast('Fares saved', 'ok'); } catch (e) { fail(e); }
+    const box = b.closest('[data-v]'), id = b.dataset.save, patch = { is_active: $('[name=is_active]', box).checked };
+    for (const i of $$('.farebar [name]', box)) patch[i.name] = i.value === '' ? null : Number(i.value);
+    const fares = $$('[data-km]', box).map((i) => ({ km: i.dataset.km, was: Number(i.dataset.was), fare: Number(i.value) }));
+    if (fares.some((f) => !(f.fare > 0))) return toast('Every distance needs a fare', 'bad');
+    if (fares.some((f, i) => i && f.fare < fares[i - 1].fare)) return toast('A longer distance cannot cost less than a shorter one', 'bad');
+    const changed = fares.filter((f) => f.fare !== f.was);
+    if (changed.length && !(await ask({ title: 'Change customer fares?', text: changed.map((f) => `${num(f.km)} km: ${rupees(f.was)} to <b>${rupees(f.fare)}</b>`).join('<br>') + '<br><br>All new bookings use this at once.', ok: 'Change fares' }))) return;
+    try {
+      for (const f of changed) await q(sb.from('vehicle_fare_points').update({ fare: f.fare }).eq('vehicle_type_id', id).eq('km', f.km));
+      await q(sb.from('vehicle_types').update(patch).eq('id', id));
+      toast('Fares saved', 'ok');
+      S.vtypeRows = await q(sb.from('vehicle_types').select('*'));
+      PAGES.pricing(el);
+    } catch (e) { fail(e); }
   }));
 };
 
@@ -1434,6 +1640,71 @@ PAGES.support = async (el) => {
   $$('[data-c]', el).forEach((a) => a.dataset.c && (a.onclick = () => openCustomer(a.dataset.c)));
 };
 
+/* ---------- SOS alerts ---------- */
+PAGES.sos = async (el) => {
+  if (!S.sosReady) {
+    el.innerHTML = `<div class="card">${empty('sos', 'SOS alerts start once the rides update is applied to the database.')}</div>`;
+    return;
+  }
+  const rows = await q(sb.from('sos_events').select('*, orders(id,service,status,pickup_address,dropoff_address,driver_name,driver_phone,vehicle_number,customers(first_name,phone))').order('created_at', { ascending: false }).limit(200));
+  const open = rows.filter((r) => !r.resolved_at);
+  $('#psub').textContent = open.length ? `${open.length} open` : 'All clear';
+  const row = (r) => {
+    const o = r.orders || {}, c = o.customers || {};
+    const map = r.lat != null ? `<a class="btn sm" target="_blank" rel="noopener" href="https://maps.google.com/?q=${num(r.lat)},${num(r.lng)}">${ico('live', 14)} Map</a>` : '<span class="muted small">no location</span>';
+    return `<tr>
+      <td class="nowrap">${fmtDate(r.created_at)}</td>
+      <td>${r.role === 'driver' ? chip('accepted', 'Driver') : chip('pending', 'Rider')}</td>
+      <td><a href="#" data-o="${esc(r.order_id)}"><b class="mono">#${shortId(r.order_id)}</b></a> ${chip(o.status || 'pending')}<div class="small muted ellipsis" style="max-width:260px">${esc(o.pickup_address || '')} → ${esc(o.dropoff_address || '')}</div></td>
+      <td class="small">${esc(c.first_name || '—')} ${c.phone ? `<a href="tel:+91${esc(c.phone)}">+91${esc(c.phone)}</a>` : ''}</td>
+      <td class="small">${esc(o.driver_name || '—')} ${o.driver_phone ? `<a href="tel:+91${esc(o.driver_phone)}">+91${esc(o.driver_phone)}</a>` : ''} <span class="mono">${esc((o.vehicle_number || '').toUpperCase())}</span></td>
+      <td>${map}</td>
+      <td>${r.resolved_at ? `${chip('ok', 'Resolved')}<div class="small muted">${esc(r.note || '')}</div>` : `<button class="btn sm good" data-res="${esc(r.id)}">Mark resolved</button>`}</td>
+    </tr>`;
+  };
+  el.innerHTML = `<div class="card"><h3>${ico('sos', 16)} SOS alerts<span class="grow"></span><span class="small muted" style="text-transform:none;letter-spacing:0">Each SOS also goes to your Telegram at once. Call the rider and the driver first.</span></h3>
+    ${rows.length ? `<div class="tbl-wrap" style="border:0"><table><thead><tr><th>When</th><th>From</th><th>Trip</th><th>Rider</th><th>Driver</th><th>Where</th><th></th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>` : empty('sos', 'No SOS alerts. Good.')}</div>`;
+  $$('[data-o]', el).forEach((a) => (a.onclick = (e) => { e.preventDefault(); openOrder(a.dataset.o); }));
+  $$('[data-res]', el).forEach((b) => (b.onclick = async () => {
+    const v = await ask({ title: 'Mark SOS resolved', text: 'Write what happened, so the team knows later.', fields: [{ name: 'note', label: 'What happened', placeholder: 'Called rider, all safe…', required: true }], ok: 'Resolved' });
+    if (!v) return;
+    try {
+      await q(sb.from('sos_events').update({ resolved_at: new Date().toISOString(), note: v.note }).eq('id', b.dataset.res));
+      toast('SOS marked resolved', 'ok');
+      await sosCount();
+      sosBadge();
+      PAGES.sos(el).catch(fail);
+    } catch (e) { fail(e); }
+  }));
+};
+
+/* ---------- rides switch (Settings) ---------- */
+function ridesCard(val) {
+  const rides = (S.vtypeRows || []).filter((v) => v.service === 'ride');
+  if (!('rides' in val) || !rides.length || (!S.sosReady && val.rides?.enabled !== true)) { // no rides without working SOS alerts
+    return `<div class="card" style="margin-bottom:14px"><h3>${ico('drivers', 16)} Rides (bike, auto, cab)</h3><div class="muted small">Rides are off. The switch to turn them on appears here once SOS alerts work in this console.</div></div>`;
+  }
+  const on = val.rides?.enabled === true;
+  return `<div class="card" style="margin-bottom:14px"><h3>${ico('drivers', 16)} Rides (bike, auto, cab)<span class="grow"></span>${on ? chip('ok', 'ON') : chip('grey', 'OFF')}</h3>
+    <div class="small muted" style="margin-bottom:10px">${on ? 'Customers can book rides. Drivers get ride requests only on vehicles you gave ride permission (Drivers → open a driver).' : 'Customers see Bike ride, Auto and Cab as “Soon”. Turn on only after the passenger permits, and once customers have the app version with rides.'}</div>
+    <div class="small" style="margin-bottom:12px">${rides.map((v) => `<span class="chip grey" style="margin-right:6px">${esc(v.type_name)} · ₹${num(v.base_rate)} + ₹${num(v.per_km_rate)}/km</span>`).join('')} <a href="#/pricing">Change fares</a></div>
+    <button class="btn ${on ? 'bad' : 'good'}" id="rides-toggle">${on ? 'Turn rides OFF' : 'Turn rides ON'}</button></div>`;
+}
+async function toggleRides(val) {
+  const on = val.rides?.enabled === true;
+  const ok = await ask(on
+    ? { title: 'Turn rides off?', text: 'New ride bookings stop at once. Rides already going on are not affected.', danger: true, ok: 'Turn off' }
+    : { title: 'Turn rides on?', text: 'Only do this after the passenger aggregator permit is in hand and customers have the app version with rides. Bike, Auto and Cab become bookable right away.', ok: 'Turn on' });
+  if (!ok) return;
+  try {
+    await q(sb.from('app_settings').update({ value: { ...(val.rides || {}), enabled: !on } }).eq('key', 'rides'));
+    await q(sb.from('vehicle_types').update({ is_active: !on }).eq('service', 'ride'));
+    S.vtypeRows = await q(sb.from('vehicle_types').select('*'));
+    toast(on ? 'Rides are OFF' : '✓ Rides are ON', 'ok');
+    route();
+  } catch (e) { fail(e); }
+}
+
 /* ---------- settings ---------- */
 const SETTING_FORMS = [
   ['commission', `${ico('bank', 16)} Commission`, [['percent', 'Default commission %', 'JURTO keeps this % of every completed fare (unless the vehicle has its own %).']]],
@@ -1449,13 +1720,15 @@ const SETTING_FORMS = [
 PAGES.settings = async (el) => {
   const rows = await q(sb.from('app_settings').select('key,value').order('key'));
   const val = Object.fromEntries(rows.map((r) => [r.key, r.value]));
-  el.innerHTML = `
+  el.innerHTML = `<div class="card" id="sec2" style="margin-bottom:14px"></div>${ridesCard(val)}
   <div class="grid three">${SETTING_FORMS.map(([key, title, fields]) => `<div class="card" data-k="${key}"><h3>${title}</h3>
     ${fields.map(([f, l, hint]) => `<label class="field"><span>${esc(l)}</span><input class="input" type="number" step="any" name="${f}" value="${esc(val[key]?.[f] ?? '')}">${hint ? `<div class="small dim" style="margin-top:4px">${esc(hint)}</div>` : ''}</label>`).join('')}
     <button class="btn primary sm" data-s="${key}">Save</button></div>`).join('')}</div>
   <div class="card" style="margin-top:14px"><h3>All settings (advanced)<span class="grow"></span><select class="cell-in" id="sk" style="width:auto">${rows.map((r) => `<option>${esc(r.key)}</option>`).join('')}</select></h3>
     <textarea class="input" id="sv" style="min-height:260px"></textarea><div class="err" id="serr"></div>
     <div class="actions"><button class="btn primary" id="ssave">Save JSON</button><span class="small muted" style="align-self:center">Home offers, cancel fee, incentives, referral and service area live here. Apps pick up changes without an update.</span></div></div>`;
+  securityCard().catch(fail);
+  $('#rides-toggle') && ($('#rides-toggle').onclick = () => toggleRides(val));
   const show = () => { $('#sv').value = JSON.stringify(val[$('#sk').value], null, 2); $('#serr').textContent = ''; };
   $('#sk').onchange = show;
   $('#sk').value = 'home_offers' in val ? 'home_offers' : rows[0]?.key || '';

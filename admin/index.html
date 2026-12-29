@@ -4,12 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
-  <title>JURTO Ops Console</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23E00000'/%3E%3Ctext x='32' y='44' font-family='Arial' font-weight='900' font-size='34' fill='white' text-anchor='middle'%3EJ%3C/text%3E%3C/svg%3E">
+  <title>JURTO Admin</title>
+  <link rel="icon" type="image/png" href="logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="admin.css">
+  <link rel="stylesheet" href="admin.css?v=3">
+  <link rel="stylesheet" href="look.css?v=3">
 </head>
 <body>
   <div id="app"></div>
@@ -19,6 +20,7 @@
   <script src="https://unpkg.com/leaflet.gridlayer.googlemutant@0.14.1/dist/Leaflet.GoogleMutant.js"></script>
   <script>window.gmReady = function () {}; window.gm_authFailure = function () { window.gmFailed = 1; window.jurtoNoGoogle && window.jurtoNoGoogle(); };</script>
   <script async src="https://maps.googleapis.com/maps/api/js?key=AIzaSyDcdJB5TfmYOp7Vx4fCvjhvDcDAHkraMbk&language=en&region=IN&loading=async&callback=gmReady" onerror="window.gmFailed = 1; window.jurtoNoGoogle && window.jurtoNoGoogle()"></script>
-  <script src="admin.js"></script>
+  <script src="pro.js?v=3"></script>
+  <script src="admin.js?v=3"></script>
 </body>
 </html>
